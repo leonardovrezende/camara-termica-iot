@@ -31,6 +31,22 @@ def start_web_server(web_dir: pathlib.Path, port: int) -> http.server.ThreadingH
     return server
 
 
+def checksum_ok(line: str) -> bool:
+    if "*" not in line:
+        return True
+    payload, _, hex_cs = line.rpartition("*")
+    if len(hex_cs) != 2:
+        return False
+    try:
+        expected = int(hex_cs, 16)
+    except ValueError:
+        return False
+    cs = 0
+    for b in payload.encode("ascii", errors="ignore"):
+        cs ^= b
+    return cs == expected
+
+
 def atmega_to_esp(
     ser_avr: serial.Serial,
     ser_esp: serial.Serial,
@@ -38,6 +54,8 @@ def atmega_to_esp(
     verbose: bool,
 ) -> None:
     last_print = 0.0
+    bad_streak = 0
+    warned_8u2 = False
     while not stop_evt.is_set():
         try:
             raw = ser_avr.readline()
@@ -46,7 +64,9 @@ def atmega_to_esp(
             line = raw.decode("ascii", errors="ignore").strip()
             if not line:
                 continue
-            if line.startswith(("T,", "ACK,", "ERR,")):
+            if line.startswith(("T,", "ACK,", "ERR,")) and checksum_ok(line):
+                bad_streak = 0
+                warned_8u2 = False
                 ser_esp.write((line + "\n").encode("ascii"))
                 now = time.monotonic()
                 if line.startswith("T,"):
@@ -63,6 +83,16 @@ def atmega_to_esp(
                             )
                 else:
                     print(f"[AVR->ESP] {line}", flush=True)
+            else:
+                bad_streak += 1
+                if bad_streak >= 3 and not warned_8u2:
+                    warned_8u2 = True
+                    print(
+                        "[AVISO] Frames corrompidos vindos do Uno (bug do ATmega8U2 rev 0.01 apos tempo ocioso). "
+                        "Desplugue e replugue o cabo USB do Arduino Uno.",
+                        file=sys.stderr,
+                        flush=True,
+                    )
         except Exception as exc:
             if not stop_evt.is_set():
                 print(f"[ERRO AVR] {exc}", file=sys.stderr, flush=True)
@@ -114,6 +144,8 @@ def main() -> int:
     ser_avr = serial.Serial(args.avr, args.avr_baud, timeout=0.5)
     ser_esp = serial.Serial(args.esp, args.esp_baud, timeout=0.5)
     time.sleep(2.0)
+    ser_avr.reset_input_buffer()
+    ser_esp.reset_input_buffer()
 
     stop_evt = threading.Event()
     t1 = threading.Thread(target=atmega_to_esp, args=(ser_avr, ser_esp, stop_evt, args.verbose), daemon=True)

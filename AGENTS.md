@@ -31,3 +31,4 @@ Controlador PID em C bare metal no ATmega328P integrado a um ESP32 (MQTT) e dash
 - **LM2596:** medir `5,00 V` na saída com multímetro antes de plugar Uno, ESP32, LCD e SG90.
 - **Buffer RX do ESP32:** manter `Serial.setRxBufferSize(1024)` e `Serial2.setRxBufferSize(1024)` antes de `.begin()` para não truncar frames durante `mqtt.publish()`.
 - **Wi-Fi do ESP32:** somente redes 2,4 GHz.
+- **Uno Rev1/Rev2 (`2341:0001`, ATmega8U2 `bcdDevice 0.01`):** deixar o Uno transmitindo pela USB por vários minutos sem ninguém lendo `/dev/ttyACM0` corrompe o ring buffer de 128 bytes do chip auxiliar `8U2` (frames intercalados). Basta desplugar e replugar o cabo USB do Uno; na maquete isso não ocorre porque a UART vai direto por `D0/D1`.
