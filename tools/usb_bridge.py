@@ -102,7 +102,7 @@ def main() -> int:
     args = parser.parse_args()
 
     web_server = None
-    web_dir = pathlib.Path(__file__).resolve().parent.parent / "web"
+    web_dir = pathlib.Path(__file__).resolve().parent.parent / "docs"
     if args.http_port > 0 and web_dir.is_dir():
         try:
             web_server = start_web_server(web_dir, args.http_port)

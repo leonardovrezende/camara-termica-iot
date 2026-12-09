@@ -23,7 +23,7 @@ flowchart LR
     AVR --> HEAT["Resistor 22 R 25 W\nSparkFun PRT-11214 (D10 / Timer1 OC1B)"]
     AVR <-->|"UART 38400 bps\nDivisor 1k/2k no TX"| ESP["ESP32\nWi-Fi + MQTT"]
     ESP <-->|"TCP 1883"| BROKER["Broker MQTT\nbroker.emqx.io"]
-    BROKER <-->|"WSS 8084"| WEB["Dashboard Web\nweb/index.html"]
+    BROKER <-->|"WSS 8084"| WEB["Dashboard Web\ndocs/index.html"]
 ```
 
 ### Lista de componentes
@@ -97,7 +97,7 @@ O ESP32 usa `Serial2` (`GPIO16/17`, 38400 bps) para trocar frames com o ATmega32
 
 As credenciais de Wi-Fi e o endereço do broker ficam gravados na NVS via `Preferences` e podem ser trocados pela serial USB (`WIFI,<ssid>,<senha>`) sem recompilar o firmware.
 
-### Interface gráfica em nuvem (`web/index.html`)
+### Interface gráfica em nuvem (`docs/index.html`)
 
 O dashboard é uma página HTML/JS única que conecta direto ao broker MQTT por WebSocket seguro (`wss://broker.emqx.io:8084/mqtt`) usando MQTT.js e Chart.js. Exibe em tempo real a temperatura, o estado da porta, o erro do controlador, os três termos do PID (`Kp*e`, `Ki*integral(e)`, `Kd*de/dt`), a saída dos atuadores e os campos para alterar Setpoint, `Kp`, `Ki`, `Kd` e carga térmica diretamente da página.
 

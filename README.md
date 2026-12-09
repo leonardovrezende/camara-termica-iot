@@ -16,7 +16,7 @@
                              [ESP32 (Wi-Fi + MQTT)]
                                       │ broker.emqx.io (TCP 1883 / WSS 8084)
                                       ▼
-                             [Dashboard Web (web/index.html)]
+                             [Dashboard Web (docs/index.html)]
 ```
 
 ### Alocação de Timers no ATmega328P (16 MHz, zero conflito)
@@ -110,7 +110,7 @@ As credenciais ficam gravadas na NVS do ESP32. Se trocar de rede no dia da apres
 ```bash
 python3 tools/usb_bridge.py --avr /dev/ttyACM0 --esp /dev/ttyACM1
 ```
-Em seguida, abra `web/index.html` no navegador (ou sirva localmente com `python3 -m http.server 8080 -d web` e acesse `http://localhost:8080`).
+Em seguida, abra `docs/index.html` no navegador, acesse o link publicado em `https://leonardovrezende.github.io/camara-termica-iot/` ou use o servidor local aberto pelo próprio script em `http://localhost:8080`.
 
 ---
 

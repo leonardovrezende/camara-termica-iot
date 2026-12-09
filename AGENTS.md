@@ -7,9 +7,9 @@ Controlador PID em C bare metal no ATmega328P integrado a um ESP32 (MQTT) e dash
   - `include/` e `src/`: módulos `scheduler` (Timer0 1 ms), `pid`, `adc` (LM35 Vref 1,1 V), `actuators` (Timer1 Servo/Aquecedor 50 Hz, Timer2 Cooler ~245 Hz), `lcd` (HD44780 4-bit), `encoder` (INT0/INT1 + botão + fim de curso), `menu`, `eeprom_cfg`, `protocol` (NMEA `*CS`), `plant_sim` (planta térmica de bancada).
   - `tests/test_core.c`: testes unitários em host (`gcc`) para PID, anti-windup, convergência, protocolo e menu.
 - `firmware-esp32/camara_esp32/`: sketch Arduino do ESP32 (`UART2` GPIO16/17 <-> ATmega, Wi-Fi salvo na NVS via serial, MQTT em `broker.emqx.io`).
-- `web/index.html`: dashboard web estático (MQTT over WSS + Chart.js, sem build step).
-- `tools/usb_bridge.py`: ponte USB de bancada (`/dev/ttyACM0` <-> `/dev/ttyACM1`) + servidor HTTP local em `:8080`.
+- `docs/index.html`: dashboard web estático (MQTT over WSS + Chart.js, publicado via GitHub Pages sem build step).
 - `docs/relatorio-tecnico.md`: relatório técnico do Projeto C.
+- `tools/usb_bridge.py`: ponte USB de bancada (`/dev/ttyACM0` <-> `/dev/ttyACM1`) + servidor HTTP local em `:8080`.
 
 ## Comandos
 - Testes unitários (host): `make -C firmware-atmega test`
