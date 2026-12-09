@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#0b0f17">
+  <title>Câmara Térmica IoT · Controle PID</title>
+  <script src="https://unpkg.com/mqtt@5/dist/mqtt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-2: #1a2333;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #f3f6fb;
+      --muted: #8b9bb4;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a78bfa;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      padding: 20px;
+      max-width: 1320px;
+      margin: 0 auto;
+    }
+
+    .num { font-variant-numeric: tabular-nums; }
+
+    /* Topbar */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand h1 {
+      font-size: 1.35rem;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .brand p {
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 500;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .badge.ok { color: #bbf7d0; border-color: rgba(34, 197, 94, 0.35); }
+    .badge.ok .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .badge.warn { color: #fde68a; border-color: rgba(245, 158, 11, 0.4); }
+    .badge.warn .dot { background: var(--amber); }
+    .badge.err { color: #fecaca; border-color: rgba(239, 68, 68, 0.45); }
+    .badge.err .dot { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    .kpi-label {
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .kpi-value {
+      font-size: 1.95rem;
+      font-weight: 600;
+      letter-spacing: -0.03em;
+    }
+
+    .kpi-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* Main layout: Charts + Control Panel */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.65fr 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    .stack {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 12px;
+    }
+
+    .card-title h2 {
+      font-size: 0.98rem;
+      font-weight: 600;
+    }
+
+    .card-title span {
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 230px;
+      width: 100%;
+    }
+
+    /* PID Terms breakdown */
+    .terms-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .term-box {
+      background: var(--surface-2);
+      border-radius: 10px;
+      padding: 10px 12px;
+      border-left: 3px solid var(--accent);
+    }
+
+    .term-box.p { border-left-color: #38bdf8; }
+    .term-box.i { border-left-color: #22c55e; }
+    .term-box.d { border-left-color: #a78bfa; }
+
+    .term-box small {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .term-box strong {
+      font-size: 1.2rem;
+      font-weight: 600;
+    }
+
+    /* Control inputs */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    .field-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .field-head code {
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+    }
+
+    input[type="number"], input[type="text"] {
+      width: 100%;
+      min-height: 44px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      color: var(--text);
+      padding: 9px 11px;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    button {
+      cursor: pointer;
+      min-height: 44px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 9px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+
+    button:hover { background: #243045; }
+
+    button.primary {
+      background: var(--accent);
+      color: #06131f;
+      border-color: transparent;
+      font-weight: 600;
+      flex: 1;
+    }
+
+    button.primary:hover { background: #67d3ff; }
+
+    button.danger {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fecaca;
+    }
+
+    button.active {
+      background: rgba(56, 189, 248, 0.18);
+      border-color: var(--accent);
+      color: #bae6fd;
+    }
+
+    details {
+      margin-top: 14px;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+
+    summary {
+      cursor: pointer;
+      font-size: 0.82rem;
+      color: var(--muted);
+      user-select: none;
+    }
+
+    .conn-form {
+      display: grid;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .toast {
+      margin-top: 10px;
+      font-size: 0.8rem;
+      min-height: 1.2em;
+      color: var(--accent);
+    }
+
+    .bar-bg {
+      height: 6px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Câmara Térmica IoT · Controle PID</h1>
+      <p>Sistemas Embarcados I · ATmega328P (bare metal) + ESP32 (MQTT)</p>
+    </div>
+    <div class="badges">
+      <div id="badgeMqtt" class="badge"><span class="dot"></span><span>Broker: conectando</span></div>
+      <div id="badgeEsp" class="badge"><span class="dot"></span><span>ESP32: aguardando</span></div>
+      <div id="badgeMode" class="badge"><span class="dot"></span><span>Modo: --</span></div>
+      <div id="badgeDoor" class="badge"><span class="dot"></span><span>Porta: --</span></div>
+    </div>
+  </header>
+
+  <section class="kpi-grid">
+    <div class="card">
+      <div class="kpi-label">Temperatura</div>
+      <div class="kpi-value num" id="kpiTemp">-- °C</div>
+      <div class="kpi-sub num" id="kpiSp">Setpoint: -- °C</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Erro (T − SP)</div>
+      <div class="kpi-value num" id="kpiErr">-- °C</div>
+      <div class="kpi-sub" id="kpiErrHint">Aguardando telemetria</div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Exaustor (Cooler 12V)</div>
+      <div class="kpi-value num" id="kpiCooler">-- %</div>
+      <div class="bar-bg"><div class="bar-fill" id="barCooler"></div></div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Damper (Servo SG90)</div>
+      <div class="kpi-value num" id="kpiServo">-- °</div>
+      <div class="bar-bg"><div class="bar-fill" id="barServo" style="background:#a78bfa"></div></div>
+    </div>
+    <div class="card">
+      <div class="kpi-label">Carga Térmica (22Ω)</div>
+      <div class="kpi-value num" id="kpiHeater">-- %</div>
+      <div class="bar-bg"><div class="bar-fill" id="barHeater" style="background:#f59e0b"></div></div>
+    </div>
+  </section>
+
+  <main class="main-grid">
+    <div class="stack">
+      <div class="card">
+        <div class="card-title">
+          <h2>Temperatura × Setpoint e Erro</h2>
+          <span id="lastUpdate">Sem pacotes ainda</span>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chartTemp"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <h2>Termos do Controlador PID</h2>
+          <span>Kp·e · Ki·∫e · Kd·de/dt</span>
+        </div>
+        <div class="terms-row">
+          <div class="term-box p">
+            <small>Proporcional (Kp·e)</small>
+            <strong class="num" id="termP">--</strong>
+          </div>
+          <div class="term-box i">
+            <small>Integral (Ki·∫e)</small>
+            <strong class="num" id="termI">--</strong>
+          </div>
+          <div class="term-box d">
+            <small>Derivativo (Kd·de/dt)</small>
+            <strong class="num" id="termD">--</strong>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="chartPid"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="stack">
+      <div class="card">
+        <div class="card-title">
+          <h2>Sintonia PID em Tempo Real</h2>
+          <span class="num" id="activeGains">Kp -- · Ki -- · Kd --</span>
+        </div>
+
+        <div class="form-grid">
+          <label class="field">
+            <span class="field-head"><span>Setpoint (°C)</span><code id="curSp">--</code></span>
+            <input type="number" id="inSp" step="0.5" min="18" max="65" value="30.0">
+          </label>
+          <label class="field">
+            <span class="field-head"><span>Kp</span><code id="curKp">--</code></span>
+            <input type="number" id="inKp" step="0.5" min="0" max="200" value="12.0">
+          </label>
+          <label class="field">
+            <span class="field-head"><span>Ki</span><code id="curKi">--</code></span>
+            <input type="number" id="inKi" step="0.1" min="0" max="50" value="0.80">
+          </label>
+          <label class="field">
+            <span class="field-head"><span>Kd</span><code id="curKd">--</code></span>
+            <input type="number" id="inKd" step="0.25" min="0" max="100" value="4.00">
+          </label>
+        </div>
+
+        <div class="btn-row">
+          <button class="primary" id="btnApplyPid">Aplicar no ATmega</button>
+          <button id="btnSaveEeprom" title="Salva Kp, Ki, Kd e Setpoint na EEPROM">Salvar EEPROM</button>
+          <button id="btnResetI" title="Zera o acumulador integral">Zerar I</button>
+        </div>
+
+        <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);">
+          <label class="field">
+            <span class="field-head">
+              <span>Carga Térmica do Rack (Resistor 22Ω / 25W)</span>
+              <code id="lblHeater">60%</code>
+            </span>
+            <input type="range" id="inHeater" min="0" max="100" step="5" value="60">
+          </label>
+        </div>
+
+        <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
+          <div class="kpi-label" style="margin-bottom: 8px;">Bancada e Perturbação</div>
+          <div class="btn-row">
+            <button id="btnToggleSim">Modo Simulação: --</button>
+            <button id="btnToggleDoor">Simular Porta: --</button>
+          </div>
+        </div>
+
+        <div class="toast" id="toast"></div>
+
+        <details>
+          <summary>Configuração MQTT (Broker / Tópico)</summary>
+          <div class="conn-form">
+            <label class="field">
+              <span>Broker WebSocket (WSS)</span>
+              <input type="text" id="inBroker" value="wss://broker.emqx.io:8084/mqtt">
+            </label>
+            <label class="field">
+              <span>Prefixo dos tópicos</span>
+              <input type="text" id="inPrefix" value="semb2026/camara-termica-roxo-rezende">
+            </label>
+            <button id="btnReconnect">Reconectar</button>
+          </div>
+        </details>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const MAX_POINTS = 120;
+    let client = null;
+    let syncedOnce = false;
+    let currentSim = 0;
+    let currentDoor = 0;
+    let lastRxTime = 0;
+
+    const $ = (id) => document.getElementById(id);
+
+    function toast(msg, isError = false) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.style.color = isError ? "#fca5a5" : "var(--accent)";
+      if (!isError) {
+        setTimeout(() => {
+          if (el.textContent === msg) el.textContent = "";
+        }, 3500);
+      }
+    }
+
+    function setBadge(id, cls, text) {
+      const el = $(id);
+      el.className = "badge " + cls;
+      el.lastElementChild.textContent = text;
+    }
+
+    /* ---------------- Gráficos Chart.js ---------------- */
+    const commonScales = {
+      x: { ticks: { color: "#8b9bb4", maxTicksLimit: 6 }, grid: { color: "rgba(255,255,255,0.05)" } },
+      y: { ticks: { color: "#8b9bb4" }, grid: { color: "rgba(255,255,255,0.06)" } }
+    };
+
+    const chartTemp = new Chart($("chartTemp"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          { label: "Temp (°C)", data: [], borderColor: "#38bdf8", backgroundColor: "rgba(56,189,248,0.12)", fill: true, tension: 0.25, pointRadius: 0, borderWidth: 2 },
+          { label: "Setpoint (°C)", data: [], borderColor: "#f59e0b", borderDash: [6, 4], tension: 0, pointRadius: 0, borderWidth: 2 },
+          { label: "Erro (°C)", data: [], borderColor: "#ef4444", tension: 0.25, pointRadius: 0, borderWidth: 1.5 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12 } } },
+        scales: commonScales
+      }
+    });
+
+    const chartPid = new Chart($("chartPid"), {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          { label: "P (Kp·e)", data: [], borderColor: "#38bdf8", tension: 0.2, pointRadius: 0, borderWidth: 1.8 },
+          { label: "I (Ki·∫e)", data: [], borderColor: "#22c55e", tension: 0.2, pointRadius: 0, borderWidth: 1.8 },
+          { label: "D (Kd·de/dt)", data: [], borderColor: "#a78bfa", tension: 0.2, pointRadius: 0, borderWidth: 1.8 },
+          { label: "Cooler (%)", data: [], borderColor: "#fbbf24", borderDash: [4, 4], tension: 0.2, pointRadius: 0, borderWidth: 1.5 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12 } } },
+        scales: commonScales
+      }
+    });
+
+    function pushSeries(chart, label, values) {
+      chart.data.labels.push(label);
+      values.forEach((v, idx) => chart.data.datasets[idx].data.push(v));
+      if (chart.data.labels.length > MAX_POINTS) {
+        chart.data.labels.shift();
+        chart.data.datasets.forEach((d) => d.data.shift());
+      }
+      chart.update("none");
+    }
+
+    /* ---------------- Telemetria ---------------- */
+    function onTelemetry(d) {
+      lastRxTime = Date.now();
+      const nowStr = new Date().toLocaleTimeString("pt-BR");
+
+      $("kpiTemp").textContent = `${Number(d.temp).toFixed(2)} °C`;
+      $("kpiSp").textContent   = `Setpoint: ${Number(d.sp).toFixed(1)} °C`;
+
+      const errVal = Number(d.err);
+      $("kpiErr").textContent = `${errVal >= 0 ? "+" : ""}${errVal.toFixed(2)} °C`;
+      $("kpiErr").style.color = Math.abs(errVal) <= 0.6 ? "#22c55e" : (errVal > 0 ? "#f59e0b" : "#38bdf8");
+      $("kpiErrHint").textContent = Math.abs(errVal) <= 0.6 ? "Em regime estacionário" : (errVal > 0 ? "Acima do alvo (resfriando)" : "Abaixo do alvo");
+
+      $("kpiCooler").textContent = `${d.cooler} %`;
+      $("barCooler").style.width = `${Math.min(100, Math.max(0, d.cooler))}%`;
+
+      $("kpiServo").textContent  = `${d.servo} °`;
+      $("barServo").style.width  = `${Math.min(100, Math.max(0, (d.servo / 180) * 100))}%`;
+
+      $("kpiHeater").textContent = `${d.heater} %`;
+      $("barHeater").style.width = `${Math.min(100, Math.max(0, d.heater))}%`;
+
+      $("termP").textContent = `${Number(d.p) >= 0 ? "+" : ""}${Number(d.p).toFixed(2)}`;
+      $("termI").textContent = `${Number(d.i) >= 0 ? "+" : ""}${Number(d.i).toFixed(2)}`;
+      $("termD").textContent = `${Number(d.d) >= 0 ? "+" : ""}${Number(d.d).toFixed(2)}`;
+
+      $("curSp").textContent = Number(d.sp).toFixed(1);
+      $("curKp").textContent = Number(d.kp).toFixed(2);
+      $("curKi").textContent = Number(d.ki).toFixed(2);
+      $("curKd").textContent = Number(d.kd).toFixed(2);
+      $("activeGains").textContent = `Kp ${Number(d.kp).toFixed(1)} · Ki ${Number(d.ki).toFixed(2)} · Kd ${Number(d.kd).toFixed(1)}`;
+      $("lastUpdate").textContent = `Atualizado às ${nowStr}` + (d.rssi ? ` · Wi-Fi ${d.rssi} dBm` : "");
+
+      currentSim  = d.sim ? 1 : 0;
+      currentDoor = d.door ? 1 : 0;
+
+      setBadge("badgeEsp", "ok", "ESP32: online");
+      setBadge("badgeMode", currentSim ? "warn" : "ok", currentSim ? "Modo: Simulação" : "Modo: Sensor LM35");
+      setBadge("badgeDoor", currentDoor ? "err" : "ok", currentDoor ? "Porta: ABERTA" : "Porta: Fechada");
+
+      $("btnToggleSim").textContent  = currentSim ? "Modo Simulação: ON" : "Modo Simulação: OFF";
+      $("btnToggleSim").className    = currentSim ? "active" : "";
+      $("btnToggleDoor").textContent = currentDoor ? "Simular Porta: ABERTA" : "Simular Porta: Fechada";
+      $("btnToggleDoor").className   = currentDoor ? "danger active" : "";
+
+      if (!syncedOnce) {
+        syncedOnce = true;
+        $("inSp").value     = Number(d.sp).toFixed(1);
+        $("inKp").value     = Number(d.kp).toFixed(2);
+        $("inKi").value     = Number(d.ki).toFixed(2);
+        $("inKd").value     = Number(d.kd).toFixed(2);
+        $("inHeater").value = d.heater;
+        $("lblHeater").textContent = `${d.heater}%`;
+      }
+
+      pushSeries(chartTemp, nowStr, [Number(d.temp), Number(d.sp), errVal]);
+      pushSeries(chartPid, nowStr, [Number(d.p), Number(d.i), Number(d.d), Number(d.cooler)]);
+    }
+
+    /* ---------------- MQTT ---------------- */
+    function sendCmd(obj, label) {
+      if (!client || !client.connected) {
+        toast("Broker MQTT desconectado. Verifique a conexão antes de enviar.", true);
+        return;
+      }
+      const prefix = $("inPrefix").value.trim();
+      client.publish(`${prefix}/cmd`, JSON.stringify(obj));
+      toast(label || "Comando enviado.");
+    }
+
+    function connectMqtt() {
+      if (client) {
+        try { client.end(true); } catch (_) {}
+      }
+      const url    = $("inBroker").value.trim();
+      const prefix = $("inPrefix").value.trim();
+      syncedOnce   = false;
+
+      setBadge("badgeMqtt", "warn", "Broker: conectando");
+      client = mqtt.connect(url, {
+        clientId: "camara-web-" + Math.random().toString(16).slice(2, 8),
+        clean: true,
+        reconnectPeriod: 3000
+      });
+
+      client.on("connect", () => {
+        setBadge("badgeMqtt", "ok", "Broker: conectado");
+        client.subscribe(`${prefix}/telemetry`);
+        client.subscribe(`${prefix}/status`);
+        toast("Conectado ao broker MQTT.");
+      });
+
+      client.on("reconnect", () => setBadge("badgeMqtt", "warn", "Broker: reconectando"));
+      client.on("offline", () => setBadge("badgeMqtt", "err", "Broker: offline"));
+      client.on("error", () => setBadge("badgeMqtt", "err", "Broker: erro"));
+
+      client.on("message", (topic, payload) => {
+        const text = payload.toString();
+        if (topic.endsWith("/status")) {
+          if (text === "online") setBadge("badgeEsp", "ok", "ESP32: online");
+          else setBadge("badgeEsp", "err", "ESP32: offline");
+          return;
+        }
+        if (topic.endsWith("/telemetry")) {
+          try { onTelemetry(JSON.parse(text)); } catch (_) {}
+        }
+      });
+    }
+
+    /* Eventos dos controles */
+    $("btnApplyPid").addEventListener("click", () => {
+      const kp = parseFloat($("inKp").value);
+      const ki = parseFloat($("inKi").value);
+      const kd = parseFloat($("inKd").value);
+      const sp = parseFloat($("inSp").value);
+      if ([kp, ki, kd, sp].some((v) => Number.isNaN(v))) {
+        toast("Preencha Setpoint, Kp, Ki e Kd com números válidos.", true);
+        return;
+      }
+      if (sp < 18 || sp > 65 || kp < 0 || ki < 0 || kd < 0) {
+        toast("Valores fora da faixa segura (Setpoint 18 a 65 °C; ganhos >= 0).", true);
+        return;
+      }
+      sendCmd({ kp, ki, kd, sp }, "Constantes PID e Setpoint enviados.");
+    });
+
+    $("btnSaveEeprom").addEventListener("click", () => sendCmd({ save: true }, "Solicitada gravação na EEPROM."));
+    $("btnResetI").addEventListener("click", () => sendCmd({ reset_i: true }, "Integral zerado."));
+
+    $("inHeater").addEventListener("input", (e) => {
+      $("lblHeater").textContent = `${e.target.value}%`;
+    });
+    $("inHeater").addEventListener("change", (e) => {
+      sendCmd({ heater: parseInt(e.target.value, 10) }, `Carga térmica ajustada para ${e.target.value}%.`);
+    });
+
+    $("btnToggleSim").addEventListener("click", () => {
+      const next = currentSim ? 0 : 1;
+      sendCmd({ sim: next }, next ? "Modo simulação ativado." : "Modo sensor LM35 ativado.");
+    });
+
+    $("btnToggleDoor").addEventListener("click", () => {
+      const next = currentDoor ? 0 : 1;
+      sendCmd({ door: next }, next ? "Porta simulada: ABERTA." : "Porta simulada: FECHADA.");
+    });
+
+    $("btnReconnect").addEventListener("click", connectMqtt);
+
+    /* Watchdog visual de telemetria */
+    setInterval(() => {
+      if (lastRxTime > 0 && (Date.now() - lastRxTime) > 5000) {
+        setBadge("badgeEsp", "warn", "ESP32: sem dados");
+      }
+    }, 2000);
+
+    connectMqtt();
+  </script>
+</body>
+</html>

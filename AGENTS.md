@@ -1,0 +1,33 @@
+# Câmara Térmica IoT (Projeto C — SE I)
+
+Controlador PID em C bare metal no ATmega328P integrado a um ESP32 (MQTT) e dashboard web em página única.
+
+## Estrutura
+- `firmware-atmega/`: firmware C11 bare metal (`avr-gcc` + `avrdude`, zero bibliotecas Arduino).
+  - `include/` e `src/`: módulos `scheduler` (Timer0 1 ms), `pid`, `adc` (LM35 Vref 1,1 V), `actuators` (Timer1 Servo/Aquecedor 50 Hz, Timer2 Cooler ~245 Hz), `lcd` (HD44780 4-bit), `encoder` (INT0/INT1 + botão + fim de curso), `menu`, `eeprom_cfg`, `protocol` (NMEA `*CS`), `plant_sim` (planta térmica de bancada).
+  - `tests/test_core.c`: testes unitários em host (`gcc`) para PID, anti-windup, convergência, protocolo e menu.
+- `firmware-esp32/camara_esp32/`: sketch Arduino do ESP32 (`UART2` GPIO16/17 <-> ATmega, Wi-Fi salvo na NVS via serial, MQTT em `broker.emqx.io`).
+- `web/index.html`: dashboard web estático (MQTT over WSS + Chart.js, sem build step).
+- `tools/usb_bridge.py`: ponte USB de bancada (`/dev/ttyACM0` <-> `/dev/ttyACM1`) + servidor HTTP local em `:8080`.
+- `docs/relatorio-tecnico.md`: relatório técnico do Projeto C.
+
+## Comandos
+- Testes unitários (host): `make -C firmware-atmega test`
+- Build e gravação no Uno em modo simulação (bancada sem maquete): `make -C firmware-atmega SIM=1 flash PORT=/dev/ttyACM0`
+- Build e gravação no Uno em modo real (maquete com LM35): `make -C firmware-atmega SIM=0 flash PORT=/dev/ttyACM0`
+- Compilar e gravar ESP32: `arduino-cli compile --upload --fqbn esp32:esp32:esp32 -p /dev/ttyACM1 firmware-esp32/camara_esp32`
+- Ponte USB + Dashboard local: `python3 tools/usb_bridge.py` (primeira vez: `--wifi "SSID" "SENHA"`)
+
+## Invariantes
+- O ATmega328P nunca usa bibliotecas Arduino (`Arduino.h`, `Servo.h`, `LiquidCrystal.h`, etc.): tudo é acesso direto a registradores AVR.
+- Nenhum conflito entre timers: Timer0 = scheduler 1 ms, Timer1 = Servo (`OC1A`/D9) + Aquecedor (`OC1B`/D10) a 50 Hz, Timer2 = Cooler (`OC2A`/D11) Phase-Correct ~245 Hz.
+- Toda alteração de lógica pura (`pid`, `protocol`, `plant_sim`, `menu`) ganha teste de regressão em `tests/test_core.c` antes da correção.
+- Credenciais Wi-Fi nunca entram no git (`secrets.h` está no `.gitignore`; preferência é gravar na NVS pelo comando serial `WIFI,<ssid>,<senha>`).
+- Segurança térmica: com a porta aberta (`A1 = LOW` ou `DOOR=1`), o aquecedor é forçado para `0%` e o damper abre para `165°`.
+
+## Armadilhas
+- **Divisor resistivo na UART:** `D1` (TX do Uno, 5 V) precisa passar por `1 kΩ` / `2 kΩ` antes de entrar no `GPIO16` (RX2 do ESP32, 3,3 V). Nunca ligar direto.
+- **Upload USB no Uno na maquete:** desconectar o fio de `D0` (RX) vindo do ESP32 durante o `avrdude`, pois `D0/D1` são compartilhados com o conversor USB-Serial do Uno.
+- **LM2596:** medir `5,00 V` na saída com multímetro antes de plugar Uno, ESP32, LCD e SG90.
+- **Buffer RX do ESP32:** manter `Serial.setRxBufferSize(1024)` e `Serial2.setRxBufferSize(1024)` antes de `.begin()` para não truncar frames durante `mqtt.publish()`.
+- **Wi-Fi do ESP32:** somente redes 2,4 GHz.

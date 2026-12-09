@@ -1,0 +1,132 @@
+# Relatório Técnico: Câmara Térmica IoT com Controle PID
+
+Disciplina: Sistemas Embarcados I (ELE15942), 2026/2  
+Equipe: Leonardo Rezende, Leonardo Roxo  
+Entrega: 14/12/2026
+
+## 1. Objetivo do projeto
+
+Este projeto implementa uma câmara térmica em escala reduzida para simular a refrigeração de um rack de servidores com controle em malha fechada. Em racks reais, a carga térmica varia ao longo do tempo e sistemas liga/desliga desperdiçam energia além de provocar oscilações de temperatura. A proposta substitui o acionamento binário por um controlador PID rodando em C bare metal no ATmega328P, combinado a um ESP32 que envia telemetria e recebe ajustes remotos em nuvem via MQTT.
+
+A planta usa uma caixa de MDF de aproximadamente 30 x 20 x 20 cm com porta articulada. Um resistor de potência de 22 Ω / 25 W simula o calor dissipado pelos servidores. O sistema mede a temperatura interna com um sensor analógico LM35, detecta abertura da porta com uma chave fim de curso e atua sobre dois mecanismos: a rotação de um cooler DC 12 V (exaustor) e a abertura de uma aleta (damper) movida por um servomotor SG90.
+
+## 2. Diagrama do sistema
+
+```mermaid
+flowchart LR
+    LM35["LM35 (A0 / ADC0)"] --> AVR["ATmega328P\nC bare metal\nPID + Scheduler 1 ms"]
+    SW["Fim de curso KW4-3Z-3 (A1)"] --> AVR
+    ENC["Encoder rotativo (D2, D3, D4)"] --> AVR
+    AVR --> LCD["LCD 16x2 HD44780\n4 bits (D5-D8, D12, D13)"]
+    AVR --> FAN["Cooler 12 V\nTIP122 + 1N4007 (D11 / Timer2)"]
+    AVR --> SERVO["Servo SG90\ndamper (D9 / Timer1 OC1A)"]
+    AVR --> HEAT["Resistor 22 R 25 W\nSparkFun PRT-11214 (D10 / Timer1 OC1B)"]
+    AVR <-->|"UART 38400 bps\nDivisor 1k/2k no TX"| ESP["ESP32\nWi-Fi + MQTT"]
+    ESP <-->|"TCP 1883"| BROKER["Broker MQTT\nbroker.emqx.io"]
+    BROKER <-->|"WSS 8084"| WEB["Dashboard Web\nweb/index.html"]
+```
+
+### Lista de componentes
+
+| Componente | Função no sistema | Interface / Alimentação |
+|---|---|---|
+| Arduino Uno (ATmega328P, 16 MHz) | Controlador PID bare metal e interface local | 5 V (via LM2596) |
+| ESP32-WROOM-32 | Gateway UART para Wi-Fi e MQTT | 5 V no pino VIN / 3,3 V lógico |
+| LM35 | Sensor analógico de temperatura (10 mV/°C) | ADC0 (`A0`), Vref interna 1,1 V |
+| Chave fim de curso KW4-3Z-3 | Detecção de porta aberta | `A1` (`INPUT_PULLUP`), COM no GND e NC em `A1` |
+| Display LCD 1602A (HD44780) | Exibição de temperatura, erro e menu PID | 4 bits em `D5`..`D8`, `D12` (RS), `D13` (E) |
+| Encoder rotativo com botão | Navegação e sintonia local de Kp, Ki, Kd e Setpoint | `D2` (`INT0`), `D3` (`INT1`), `D4` (botão) |
+| Cooler DC 12 V | Carga indutiva controlada (exaustor) | 12 V chaveado por TIP122 + diodo 1N4007 (`D11`) |
+| Servomotor TowerPro SG90 | Damper para controle de fluxo de ar | 5 V, sinal PWM 50 Hz em `D9` (`OC1A`) |
+| Resistor 22 Ω / 25 W + SparkFun PRT-11214 | Carga térmica simulada (~6,5 W em 12 V) | 12 V chaveado via MOSFET em `D10` (`OC1B`) |
+| Fonte de bancada + conversor LM2596 | Barramento 12 V (limite 2,5 A) e regulagem para 5,0 V | GND comum a todas as placas |
+
+### Cuidados de interface elétrica
+
+O ATmega328P opera em 5 V e o ESP32 opera em 3,3 V. A linha TX do Uno (`D1`) passa por um divisor resistivo de 1 kΩ e 2 kΩ antes de entrar no RX2 do ESP32 (`GPIO16`), limitando o sinal a 3,33 V. No sentido oposto, os 3,3 V do TX2 do ESP32 (`GPIO17`) superam o limiar lógico alto do ATmega328P (`0,6 * 5 V = 3,0 V`) e entram direto em `D0`.
+
+No acionamento do cooler 12 V, um resistor de 1 kΩ limita a corrente de base do TIP122 e um diodo 1N4007 em antiparalelo absorve o pico indutivo no desligamento. A frequência de PWM do Timer2 foi fixada em ~245 Hz (Phase-Correct, prescaler 128) para manter a comutação dentro da faixa confortável do Darlington e do 1N4007 sem aquecimento excessivo.
+
+## 3. Lógica de controle
+
+### Escalonador cooperativo (Time-Triggered Scheduler)
+
+O firmware do ATmega328P usa o Timer0 em modo CTC (`OCR0A = 249`, prescaler 64) para gerar um tick fixo de 1 ms. A interrupção apenas incrementa o contador de ticks; o laço principal despacha quatro tarefas periódicas com fases defasadas para evitar picos de carga:
+
+- Leitura de entradas (`10 ms`): debounce do botão do encoder (distingue clique curto e pressão longa de 800 ms) e da chave fim de curso.
+- Malha de controle PID (`100 ms`, 10 Hz): leitura da temperatura (média de 16 amostras do ADC0), cálculo do PID e atualização do cooler, do servo e do aquecedor.
+- Atualização do LCD (`200 ms`, 5 Hz): reescreve apenas as linhas que mudaram, evitando cintilação.
+- Telemetria serial (`500 ms`, 2 Hz): envia o frame ASCII com checksum XOR ao ESP32.
+
+### Controlador PID para refrigeração
+
+Como o sistema atua resfriando a câmara, o erro é definido como:
+
+```text
+e(t) = T(t) - Setpoint
+```
+
+Quando a temperatura interna ultrapassa o setpoint, o erro é positivo e a ação de controle cresce de 0% a 100%, acelerando o cooler e abrindo o servo damper proporcionalmente entre 15° e 165°. A lei discreta executada a cada `dt = 0,1 s` calcula os três termos separadamente para exibição local e na nuvem:
+
+- Proporcional: `P = Kp * e[k]`
+- Integral: `I = Ki * integral`, com anti-windup condicional (a integração para quando a saída satura em 0% ou 100% no mesmo sentido do erro)
+- Derivativo: `D = Kd * de_filtrado`, aplicando um filtro passa-baixa exponencial (`alpha = 0,30`) sobre `(e[k] - e[k-1]) / dt` para atenuar ruído de leitura
+
+Para vencer a inércia inicial do cooler DC 12 V, qualquer comando diferente de zero mapeia linearmente a faixa de 1% a 100% para 20% a 100% de duty cycle no Timer2, enquanto 0% zera `OCR2A` completamente.
+
+Quando a chave fim de curso indica porta aberta, o firmware desliga o resistor de 25 W (`heater = 0%`) por segurança e abre o damper para 165°, registrando o evento no LCD e no dashboard.
+
+## 4. Arquitetura do código-fonte
+
+### ATmega328P (`firmware-atmega/`)
+
+Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Arduino, ocupando 14.802 bytes de flash (45,2%) e 1.016 bytes de SRAM (49,6%). Os módulos ficam separados em `src/` e `include/`:
+
+- `scheduler.c`: base de tempo de 1 ms no Timer0 e despacho cooperativo.
+- `adc.c`: configuração do ADC0 com referência interna de 1,1 V (resolução de ~0,107 °C/step no LM35) e média de 16 leituras.
+- `actuators.c`: Timer1 em Fast PWM 50 Hz (`ICR1 = 39999`) para Servo SG90 (`OC1A`) e aquecedor (`OC1B`), e Timer2 em Phase-Correct PWM ~245 Hz (`OC2A`) para o cooler.
+- `encoder.c`: decodificação em quadratura via `INT0` e `INT1` usando tabela Gray code de 16 estados, imune a bounce mecânico.
+- `lcd.c` e `menu.c`: driver HD44780 em 4 bits com cache de linha e menu rotativo para telas de status, termos P/I/D e edição de Setpoint, Kp, Ki, Kd, carga térmica e modo de simulação. Pressão longa no botão salva a configuração na EEPROM.
+- `eeprom_cfg.c`: gravação de ganhos e setpoint na EEPROM interna com palavra mágica (`0xCA3A`) e checksum XOR.
+- `uart.c` e `protocol.c`: USART0 a 38400 bps (`U2X0 = 1`, erro de 0,16% a 16 MHz) com buffers circulares em interrupção e frames ASCII com checksum XOR no formato `*XX`.
+- `plant_sim.c`: modelo térmico de 1ª ordem selecionável em tempo real (`SIM=1`) para validar a malha fechada na bancada antes da montagem da maquete.
+
+### ESP32 (`firmware-esp32/camara_esp32/`)
+
+O ESP32 usa `Serial2` (`GPIO16/17`, 38400 bps) para trocar frames com o ATmega328P e `PubSubClient` + `ArduinoJson` para publicar telemetria JSON no tópico `semb2026/camara-termica-roxo-rezende/telemetry` e receber ajustes remotos em `semb2026/camara-termica-roxo-rezende/cmd`. Um LWT (Last Will and Testament) mantém o estado `online` ou `offline` em `.../status`.
+
+As credenciais de Wi-Fi e o endereço do broker ficam gravados na NVS via `Preferences` e podem ser trocados pela serial USB (`WIFI,<ssid>,<senha>`) sem recompilar o firmware.
+
+### Interface gráfica em nuvem (`web/index.html`)
+
+O dashboard é uma página HTML/JS única que conecta direto ao broker MQTT por WebSocket seguro (`wss://broker.emqx.io:8084/mqtt`) usando MQTT.js e Chart.js. Exibe em tempo real a temperatura, o estado da porta, o erro do controlador, os três termos do PID (`Kp*e`, `Ki*integral(e)`, `Kd*de/dt`), a saída dos atuadores e os campos para alterar Setpoint, `Kp`, `Ki`, `Kd` e carga térmica diretamente da página.
+
+## 5. Testes realizados e conclusões
+
+### Testes unitários (host)
+
+A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c` e `menu.c`) foi compilada com `gcc` e validada por cinco suítes em `firmware-atmega/tests/test_core.c`:
+
+1. Direção de atuação e cálculo dos termos P, I e D no resfriamento.
+2. Bloqueio de windup integral sob saturação prolongada em 100%.
+3. Convergência da malha fechada em 120 s simulados (erro final inferior a 0,5 °C).
+4. Parser e validação de checksum XOR (aceitação de comandos válidos, rejeição de frames corrompidos e ausência de formatação `-0.00`).
+5. Navegação, edição e formatação exata de 16 colunas no menu do LCD.
+
+### Testes de integração no hardware real (bancada sem maquete)
+
+Os firmwares foram gravados no Arduino Uno (`/dev/ttyACM0`) e no ESP32-D0WD (`/dev/ttyACM1`), interligados via `tools/usb_bridge.py` com o ESP32 conectado ao Wi-Fi e ao broker público `broker.emqx.io`:
+
+- Partindo de 26,08 °C com setpoint de 30,00 °C, carga térmica em 60% e ganhos `Kp = 12,0`, `Ki = 0,8`, `Kd = 4,0`, a temperatura atingiu pico de 33,19 °C e estabilizou exatamente em 30,00 °C (`erro = 0,00 °C`, `P = 0,00`, `I = 79,50`, `D = 0,00`, cooler em 80% e servo em 134°).
+- Ao acionar a abertura simulada de porta pelo navegador (`{"door":1}`), o ATmega respondeu `ACK,DOOR`, zerou a carga térmica (`0%`) e abriu o damper para `165°`. Quando o cooler atingiu 0% com erro negativo (`-4,14 °C`), o termo integral manteve-se travado em `47,60`, confirmando o anti-windup em execução no chip.
+- A alteração remota de `Kp` para `11,0` pela página web foi recebida pelo ESP32, validada por checksum no ATmega (`ACK,PID`) e refletida no termo proporcional já no ciclo seguinte (`-58,58` para `-54,07`).
+
+### Testes na maquete física (preencher no laboratório)
+
+- [PREENCHER NO LAB] Medição de tensão no LM2596 (`5,00 V`) e corrente máxima na fonte de bancada (`12,0 V`).
+- [PREENCHER NO LAB] Calibração do LM35 contra termômetro de referência e validação do LCD 16x2 + encoder + fim de curso KW4-3Z-3.
+- [PREENCHER NO LAB] Curva de temperatura real com carga térmica ligada na caixa de MDF, ganhos finais sintonizados (`Kp`, `Ki`, `Kd`) e fotos da montagem.
+
+### Conclusões
+
+A divisão de responsabilidades entre o ATmega328P bare metal e o ESP32 permitiu isolar o laço determinístico de controle da pilha de rede Wi-Fi/MQTT. A arquitetura baseada em escalonador cooperativo de 1 ms, PWM por hardware sem conflito de timers e protocolo serial com checksum simplificou tanto os testes unitários no host quanto a validação ponta a ponta na bancada. [COMPLETAR COM AS OBSERVAÇÕES FINAIS APÓS OS TESTES NA MAQUETE.]
