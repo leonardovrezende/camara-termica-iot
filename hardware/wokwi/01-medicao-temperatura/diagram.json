@@ -3,28 +3,224 @@
   "author": "Camara Termica IoT - Etapa 01: medicao de temperatura (Uno + ESP32 + LM35)",
   "editor": "wokwi",
   "parts": [
-    { "type": "wokwi-arduino-uno", "id": "uno", "top": 0, "left": 0, "attrs": {} },
-    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": -20, "left": 470, "attrs": {} },
-    { "type": "chip-lm35", "id": "lm35", "top": 320, "left": 190, "attrs": { "temperature": "28" } },
-    { "type": "wokwi-resistor", "id": "r_pd", "top": 330, "left": 60, "rotate": 90, "attrs": { "value": "100000" } },
-    { "type": "wokwi-resistor", "id": "r1", "top": -70, "left": 330, "attrs": { "value": "1000" } },
-    { "type": "wokwi-resistor", "id": "r2", "top": -10, "left": 380, "rotate": 90, "attrs": { "value": "2000" } },
-    { "type": "wokwi-capacitor", "id": "c_bp", "top": 320, "left": 330, "rotate": 90, "attrs": { "value": "100nF" } }
+    {
+      "type": "wokwi-arduino-uno",
+      "id": "uno",
+      "top": 260,
+      "left": 250,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-breadboard-half",
+      "id": "bb1",
+      "top": -60,
+      "left": 240,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": -40,
+      "left": 700,
+      "attrs": {}
+    },
+    {
+      "type": "chip-lm35",
+      "id": "lm35",
+      "top": -190,
+      "left": 270,
+      "attrs": {
+        "temperature": "28"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_pd",
+      "top": 20,
+      "left": 290,
+      "attrs": {
+        "value": "100000"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 10,
+      "left": 400,
+      "attrs": {
+        "value": "1000"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 30,
+      "left": 450,
+      "attrs": {
+        "value": "2000"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "t_fonte",
+      "top": -130,
+      "left": 20,
+      "attrs": {
+        "text": "FONTE DC (bancada)\nCH2 = 5,00 V / ~1 A:\n  + -> trilho + de baixo (bp)\n  - -> trilho - de baixo (bn)\nCH1 = lampada 60 W, sempre\n  ligada, sem GND comum"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "t_cap",
+      "top": -150,
+      "left": 420,
+      "attrs": {
+        "text": "Capacitor 100 nF entre +Vs e GND\ndo LM35 (colunas 4 e 8, linha b).\nO Wokwi nao tem capacitor:\nver montagem.svg"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "t_uart",
+      "top": 120,
+      "left": 700,
+      "attrs": {
+        "text": "Desconectar ESP32 TX2 -> D0\nao gravar o Uno pela USB"
+      }
+    }
   ],
   "connections": [
-    [ "uno:5V", "lm35:VS", "red", [ "v0" ] ],
-    [ "uno:A0", "lm35:VOUT", "orange", [ "v0" ] ],
-    [ "uno:GND.2", "lm35:GND", "black", [ "v0" ] ],
-    [ "lm35:VS", "c_bp:1", "red", [ "h0" ] ],
-    [ "lm35:GND", "c_bp:2", "black", [ "h0" ] ],
-    [ "uno:A0", "r_pd:1", "orange", [ "v0" ] ],
-    [ "r_pd:2", "uno:GND.3", "black", [ "v0" ] ],
-    [ "uno:1", "r1:1", "green", [ "v-40" ] ],
-    [ "r1:2", "esp:RX2", "green", [ "h0" ] ],
-    [ "r1:2", "r2:1", "green", [ "v0" ] ],
-    [ "r2:2", "esp:GND.1", "black", [ "v0" ] ],
-    [ "esp:TX2", "uno:0", "blue", [ "v-60" ] ],
-    [ "esp:GND.2", "uno:GND.1", "black", [ "v0" ] ]
+    [
+      "lm35:VS",
+      "bb1:4t.a",
+      "red",
+      []
+    ],
+    [
+      "lm35:VOUT",
+      "bb1:6t.a",
+      "orange",
+      []
+    ],
+    [
+      "lm35:GND",
+      "bb1:8t.a",
+      "black",
+      []
+    ],
+    [
+      "bb1:4t.e",
+      "bb1:bp.4",
+      "red",
+      []
+    ],
+    [
+      "bb1:8t.e",
+      "bb1:bn.7",
+      "black",
+      []
+    ],
+    [
+      "r_pd:1",
+      "bb1:6t.d",
+      "orange",
+      []
+    ],
+    [
+      "r_pd:2",
+      "bb1:10t.d",
+      "black",
+      []
+    ],
+    [
+      "bb1:10t.e",
+      "bb1:bn.9",
+      "black",
+      []
+    ],
+    [
+      "bb1:6t.e",
+      "uno:A0",
+      "orange",
+      []
+    ],
+    [
+      "uno:1",
+      "bb1:14t.e",
+      "green",
+      []
+    ],
+    [
+      "r1:1",
+      "bb1:14t.c",
+      "green",
+      []
+    ],
+    [
+      "r1:2",
+      "bb1:18t.c",
+      "green",
+      []
+    ],
+    [
+      "bb1:18t.a",
+      "esp:RX2",
+      "green",
+      []
+    ],
+    [
+      "r2:1",
+      "bb1:18t.d",
+      "green",
+      []
+    ],
+    [
+      "r2:2",
+      "bb1:22t.d",
+      "black",
+      []
+    ],
+    [
+      "bb1:22t.e",
+      "bb1:bn.19",
+      "black",
+      []
+    ],
+    [
+      "esp:TX2",
+      "bb1:25t.a",
+      "blue",
+      []
+    ],
+    [
+      "bb1:25t.e",
+      "uno:0",
+      "blue",
+      []
+    ],
+    [
+      "uno:5V",
+      "bb1:bp.2",
+      "red",
+      []
+    ],
+    [
+      "uno:GND.2",
+      "bb1:bn.3",
+      "black",
+      []
+    ],
+    [
+      "esp:VIN",
+      "bb1:bp.24",
+      "red",
+      []
+    ],
+    [
+      "esp:GND.2",
+      "bb1:bn.24",
+      "black",
+      []
+    ]
   ],
   "dependencies": {}
 }
