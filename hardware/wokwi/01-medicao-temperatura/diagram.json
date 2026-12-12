@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "author": "Camara Termica IoT - Etapa 01: medicao de temperatura (Uno + ESP32 + LM35)",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-arduino-uno", "id": "uno", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": -20, "left": 470, "attrs": {} },
+    { "type": "chip-lm35", "id": "lm35", "top": 320, "left": 190, "attrs": { "temperature": "28" } },
+    { "type": "wokwi-resistor", "id": "r_pd", "top": 330, "left": 60, "rotate": 90, "attrs": { "value": "100000" } },
+    { "type": "wokwi-resistor", "id": "r1", "top": -70, "left": 330, "attrs": { "value": "1000" } },
+    { "type": "wokwi-resistor", "id": "r2", "top": -10, "left": 380, "rotate": 90, "attrs": { "value": "2000" } },
+    { "type": "wokwi-capacitor", "id": "c_bp", "top": 320, "left": 330, "rotate": 90, "attrs": { "value": "100nF" } }
+  ],
+  "connections": [
+    [ "uno:5V", "lm35:VS", "red", [ "v0" ] ],
+    [ "uno:A0", "lm35:VOUT", "orange", [ "v0" ] ],
+    [ "uno:GND.2", "lm35:GND", "black", [ "v0" ] ],
+    [ "lm35:VS", "c_bp:1", "red", [ "h0" ] ],
+    [ "lm35:GND", "c_bp:2", "black", [ "h0" ] ],
+    [ "uno:A0", "r_pd:1", "orange", [ "v0" ] ],
+    [ "r_pd:2", "uno:GND.3", "black", [ "v0" ] ],
+    [ "uno:1", "r1:1", "green", [ "v-40" ] ],
+    [ "r1:2", "esp:RX2", "green", [ "h0" ] ],
+    [ "r1:2", "r2:1", "green", [ "v0" ] ],
+    [ "r2:2", "esp:GND.1", "black", [ "v0" ] ],
+    [ "esp:TX2", "uno:0", "blue", [ "v-60" ] ],
+    [ "esp:GND.2", "uno:GND.1", "black", [ "v0" ] ]
+  ],
+  "dependencies": {}
+}
