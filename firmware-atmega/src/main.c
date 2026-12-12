@@ -1,5 +1,6 @@
 #include <avr/io.h>
 #include <avr/interrupt.h>
+#include <avr/wdt.h>
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -15,11 +16,13 @@
 #include "eeprom_cfg.h"
 #include "protocol.h"
 #include "plant_sim.h"
+#include "safety.h"
 
 /* Estado global do sistema */
 static pid_ctrl_t   g_pid;
 static menu_state_t g_menu;
 static plant_sim_t  g_sim;
+static safety_state_t g_safety;
 
 static float   g_temp_c       = 25.0f;
 static uint8_t g_heater_cmd   = DEFAULT_HEATER_PCT;
@@ -36,7 +39,6 @@ static void save_current_config(void) {
     cfg.kd         = g_pid.kd;
     cfg.setpoint   = g_pid.setpoint;
     cfg.heater_pct = g_heater_cmd;
-    cfg.sim_mode   = g_sim_mode ? 1U : 0U;
     eeprom_cfg_save(&cfg);
     g_saved_banner = 8U; /* ~1.6 s no LCD (8 * 200 ms) */
 }
@@ -50,19 +52,9 @@ static void send_telemetry_frame(void) {
                            actuators_get_servo_deg(),
                            actuators_get_heater_pct(),
                            g_door_open,
-                           g_sim_mode);
+                           g_sim_mode,
+                           (uint8_t)g_safety.fault);
     uart_puts(tx);
-}
-
-static uint8_t map_pid_to_servo_deg(float out_pct, bool door_open) {
-    if (door_open) {
-        /* Porta aberta: abre damper totalmente para aliviar calor */
-        return SERVO_OPEN_DEG;
-    }
-    if (out_pct < 0.0f) out_pct = 0.0f;
-    if (out_pct > 100.0f) out_pct = 100.0f;
-    float span = (float)(SERVO_OPEN_DEG - SERVO_CLOSED_DEG);
-    return (uint8_t)((float)SERVO_CLOSED_DEG + (span * out_pct) / 100.0f + 0.5f);
 }
 
 /* Tarefa 10 ms: debounce de botão, fim de curso e leitura do encoder */
@@ -87,13 +79,9 @@ static void task_inputs(void) {
 static void task_control(void) {
     g_door_open = g_sim_mode ? g_sim_door : door_is_open();
 
-    /* Segurança térmica: se a porta abrir, desliga o resistor de 25W */
-    uint8_t eff_heater = g_door_open ? 0U : g_heater_cmd;
-    actuators_set_heater_pct(eff_heater);
-
     if (g_sim_mode) {
         g_temp_c = plant_sim_step(&g_sim,
-                                  eff_heater,
+                                  actuators_get_heater_pct(),
                                   actuators_get_cooler_pct(),
                                   actuators_get_servo_deg(),
                                   g_door_open,
@@ -102,9 +90,21 @@ static void task_control(void) {
         g_temp_c = adc_read_lm35_c();
     }
 
-    float out_pct = pid_compute(&g_pid, g_temp_c, PID_DT_SEC);
-    actuators_set_cooler_pct(out_pct);
-    actuators_set_servo_deg(map_pid_to_servo_deg(out_pct, g_door_open));
+    /* Segurança térmica: sensor fora da faixa ou sobretemperatura desligam a lâmpada
+     * e forçam ventilação máxima; porta aberta desliga a lâmpada e abre o damper. */
+    safety_fault_t fault = safety_update(&g_safety, g_temp_c);
+    float out_pct = 0.0f;
+    if (fault == SAFETY_OK) {
+        out_pct = pid_compute(&g_pid, g_temp_c, PID_DT_SEC);
+    } else {
+        /* Sem medição confiável o PID não roda; recomeça limpo quando a falha sair */
+        pid_reset(&g_pid);
+    }
+
+    safety_outputs_t o = safety_resolve(fault, g_door_open, g_heater_cmd, out_pct);
+    actuators_set_heater_pct(o.heater_pct);
+    actuators_set_cooler_pct(o.cooler_pct);
+    actuators_set_servo_deg(o.servo_deg);
 }
 
 /* Tarefa 200 ms (5 Hz): atualização do LCD 16x2 (com cache anti-flicker) */
@@ -125,6 +125,7 @@ static void task_lcd(void) {
     tel.heater_pct = actuators_get_heater_pct();
     tel.door_open  = g_door_open;
     tel.sim_mode   = g_sim_mode;
+    tel.fault      = (uint8_t)g_safety.fault;
 
     menu_format_lines(&g_menu, &g_pid, &tel, line0, line1);
     lcd_print_line(0U, line0);
@@ -209,6 +210,7 @@ static void process_uart_commands(void) {
                     plant_sim_init(&g_sim, 25.0f);
                 }
                 pid_reset(&g_pid);
+                safety_init(&g_safety);
                 proto_format_ack(tx_resp, (uint8_t)sizeof(tx_resp), "SIM");
                 uart_puts(tx_resp);
                 g_send_now = true;
@@ -248,6 +250,12 @@ static void process_uart_commands(void) {
 }
 
 int main(void) {
+    /* 0. Watchdog: guarda a causa do reset e desliga o WDT herdado antes das
+     *    inicializações lentas (LCD ~60 ms). Religado logo antes do loop. */
+    uint8_t reset_cause = MCUSR;
+    MCUSR = 0U;
+    wdt_disable();
+
     /* 1. Inicialização de periféricos bare metal */
     uart_init(UART_BAUD);
     adc_init();
@@ -263,18 +271,15 @@ int main(void) {
     if (eeprom_cfg_load(&cfg)) {
         pid_init(&g_pid, cfg.kp, cfg.ki, cfg.kd, cfg.setpoint);
         g_heater_cmd = (cfg.heater_pct <= 100U) ? cfg.heater_pct : DEFAULT_HEATER_PCT;
-#if DEFAULT_SIM_MODE
-        g_sim_mode = true;
-#else
-        g_sim_mode = (cfg.sim_mode != 0U);
-#endif
     } else {
         pid_init(&g_pid, DEFAULT_KP, DEFAULT_KI, DEFAULT_KD, DEFAULT_SP_C);
         g_heater_cmd = DEFAULT_HEATER_PCT;
-        g_sim_mode   = (DEFAULT_SIM_MODE != 0U);
     }
+    /* Modo de boot vem só do build (make SIM=0/1), nunca da EEPROM */
+    g_sim_mode = (DEFAULT_SIM_MODE != 0U);
 
     plant_sim_init(&g_sim, 25.0f);
+    safety_init(&g_safety);
     menu_init(&g_menu);
 
     /* 3. Time-Triggered Scheduler (Timer0 = 1 ms) — fases defasadas para evitar picos */
@@ -287,11 +292,15 @@ int main(void) {
     sei();
 
     char boot_msg[48];
-    proto_format_ack(boot_msg, (uint8_t)sizeof(boot_msg), "BOOT_OK");
+    proto_format_ack(boot_msg, (uint8_t)sizeof(boot_msg),
+                     (reset_cause & (1U << WDRF)) ? "BOOT_WDT" : "BOOT_OK");
     uart_puts(boot_msg);
 
-    /* 4. Loop cooperativo principal */
+    /* 4. Loop cooperativo principal. O pior caso de uma volta (gravação de EEPROM
+     *    ~80 ms + LCD + UART cheia) fica bem abaixo de 500 ms. */
+    wdt_enable(WDTO_500MS);
     while (1) {
+        wdt_reset();
         process_uart_commands();
         scheduler_dispatch();
     }

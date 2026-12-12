@@ -98,6 +98,10 @@ arduino-cli compile --fqbn esp32:esp32:esp32 firmware-esp32/camara_esp32
 arduino-cli upload  --fqbn esp32:esp32:esp32 -p /dev/ttyACM1 firmware-esp32/camara_esp32
 ```
 
+### Montagem por etapas (Wokwi)
+Cada etapa da montagem tem um `diagram.json` do Wokwi, ligações e roteiro de teste em `hardware/wokwi/`:
+- [`01-medicao-temperatura`](hardware/wokwi/01-medicao-temperatura/README.md): Uno + ESP32 + LM35.
+
 ### Configurar Wi-Fi do ESP32 (sem recompilar)
 Pela serial USB (`115200 bps`) ou pelo terminal do `usb_bridge.py`:
 ```text
@@ -119,7 +123,9 @@ Em seguida, abra `docs/index.html` no navegador, acesse o link publicado em `htt
 Frames ASCII terminados em `\n` com checksum XOR opcional em entrada manual e obrigatório na saída (`*XX`):
 
 - **Telemetria (ATmega → ESP32, 2 Hz):**
-  `T,<temp>,<sp>,<err>,<P>,<I>,<D>,<cooler%>,<servo°>,<heater%>,<door>,<kp>,<ki>,<kd>,<sim>*CS`
+  `T,<temp>,<sp>,<err>,<P>,<I>,<D>,<cooler%>,<servo°>,<heater%>,<door>,<kp>,<ki>,<kd>,<sim>,<fault>*CS`
+  - `fault`: `0` = OK, `1` = falha do LM35 (leitura < 5 °C ou > 105 °C por 300 ms), `2` = sobretemperatura (≥ 75 °C por 300 ms, libera ≤ 70 °C). Com falha ativa: lâmpada 0%, cooler 100%, damper 165° e PID em espera.
+- **Boot:** `ACK,BOOT_OK` (ou `ACK,BOOT_WDT` se o reset veio do watchdog de 500 ms e o bootloader preservou o `MCUSR`). O modo simulação/real no boot vem só do build (`SIM=0/1`), nunca da EEPROM.
 - **Comandos (ESP32 → ATmega):**
   - `SET,PID,<kp>,<ki>,<kd>,<sp>*CS`
   - `SET,KP,<v>*CS` · `SET,KI,<v>*CS` · `SET,KD,<v>*CS` · `SET,SP,<v>*CS`

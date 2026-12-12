@@ -350,6 +350,7 @@
       <div id="badgeEsp" class="badge"><span class="dot"></span><span>ESP32: aguardando</span></div>
       <div id="badgeMode" class="badge"><span class="dot"></span><span>Modo: --</span></div>
       <div id="badgeDoor" class="badge"><span class="dot"></span><span>Porta: --</span></div>
+      <div id="badgeFault" class="badge"><span class="dot"></span><span>Segurança: --</span></div>
     </div>
   </header>
 
@@ -609,6 +610,10 @@
       setBadge("badgeEsp", "ok", "ESP32: online");
       setBadge("badgeMode", currentSim ? "warn" : "ok", currentSim ? "Modo: Simulação" : "Modo: Sensor LM35");
       setBadge("badgeDoor", currentDoor ? "err" : "ok", currentDoor ? "Porta: ABERTA" : "Porta: Fechada");
+      const fault = Number(d.fault || 0);
+      if (fault === 1) setBadge("badgeFault", "err", "Segurança: FALHA LM35");
+      else if (fault === 2) setBadge("badgeFault", "err", "Segurança: SOBRETEMP");
+      else setBadge("badgeFault", "ok", "Segurança: OK");
 
       $("btnToggleSim").textContent  = currentSim ? "Modo Simulação: ON" : "Modo Simulação: OFF";
       $("btnToggleSim").className    = currentSim ? "active" : "";

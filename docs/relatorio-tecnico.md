@@ -2,7 +2,7 @@
 
 Disciplina: Sistemas Embarcados I (ELE15942), 2026/2  
 Equipe: Leonardo Rezende, Leonardo Roxo  
-Entrega: 14/12/2026
+Entrega: 16/12/2026
 
 ## 1. Objetivo do projeto
 
@@ -80,7 +80,7 @@ Quando a chave fim de curso indica porta aberta, o firmware desliga o resistor d
 
 ### ATmega328P (`firmware-atmega/`)
 
-Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Arduino, ocupando 14.802 bytes de flash (45,2%) e 1.016 bytes de SRAM (49,6%). Os módulos ficam separados em `src/` e `include/`:
+Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Arduino, ocupando 15.656 bytes de flash (47,8%) e 1.064 bytes de SRAM (52,0%). Os módulos ficam separados em `src/` e `include/`:
 
 - `scheduler.c`: base de tempo de 1 ms no Timer0 e despacho cooperativo.
 - `adc.c`: configuração do ADC0 com referência interna de 1,1 V (resolução de ~0,107 °C/step no LM35) e média de 16 leituras.
@@ -89,6 +89,7 @@ Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Ard
 - `lcd.c` e `menu.c`: driver HD44780 em 4 bits com cache de linha e menu rotativo para telas de status, termos P/I/D e edição de Setpoint, Kp, Ki, Kd, carga térmica e modo de simulação. Pressão longa no botão salva a configuração na EEPROM.
 - `eeprom_cfg.c`: gravação de ganhos e setpoint na EEPROM interna com palavra mágica (`0xCA3A`) e checksum XOR.
 - `uart.c` e `protocol.c`: USART0 a 38400 bps (`U2X0 = 1`, erro de 0,16% a 16 MHz) com buffers circulares em interrupção e frames ASCII com checksum XOR no formato `*XX`.
+- `safety.c`: supervisão de segurança independente do PID. Leituras fora da faixa física do LM35 (< 5 °C ou > 105 °C) por 300 ms indicam sensor aberto, em curto ou saturado (com pull-down de 100 kΩ em `A0`, fio solto lê 0 V). Temperatura ≥ 75 °C por 300 ms indica sobretemperatura, liberada abaixo de 70 °C. Em ambos os casos o PID fica em espera, a carga térmica é desligada e cooler e damper vão ao máximo. O código de falha segue como 16º campo da telemetria, e um watchdog de 500 ms reinicia o chip se o laço principal travar.
 - `plant_sim.c`: modelo térmico de 1ª ordem selecionável em tempo real (`SIM=1`) para validar a malha fechada na bancada antes da montagem da maquete.
 
 ### ESP32 (`firmware-esp32/camara_esp32/`)
@@ -105,13 +106,18 @@ O dashboard é uma página HTML/JS única que conecta direto ao broker MQTT por 
 
 ### Testes unitários (host)
 
-A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c` e `menu.c`) foi compilada com `gcc` e validada por cinco suítes em `firmware-atmega/tests/test_core.c`:
+A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c` e `menu.c`) foi compilada com `gcc` e validada por oito suítes em `firmware-atmega/tests/test_core.c`:
 
 1. Direção de atuação e cálculo dos termos P, I e D no resfriamento.
 2. Bloqueio de windup integral sob saturação prolongada em 100%.
 3. Convergência da malha fechada em 120 s simulados (erro final inferior a 0,5 °C).
 4. Parser e validação de checksum XOR (aceitação de comandos válidos, rejeição de frames corrompidos e ausência de formatação `-0.00`).
-5. Navegação, edição e formatação exata de 16 colunas no menu do LCD.
+5. Navegação, edição e formatação exata de 16 colunas no menu do LCD, incluindo os alertas de segurança.
+6. Detecção de falha do LM35 com confirmação de 300 ms e recuperação só após 1 s de leituras válidas.
+7. Sobretemperatura com histerese (dispara em 75 °C, libera em 70 °C).
+8. Decisão final dos atuadores: porta aberta e falhas desligam a carga térmica e abrem o damper.
+
+O firmware completo (`.elf`) também foi executado no emulador `simavr` com tensões injetadas em `ADC0`: 300 mV (29,97 °C, operação normal), 0 V (`fault=1` em menos de 1 s), retorno a 300 mV (recuperação após 1 s), 800 mV (`fault=2`) e 690 mV (liberação pela histerese), sem nenhum reset do watchdog ao longo de 12 s simulados.
 
 ### Testes de integração no hardware real (bancada sem maquete)
 

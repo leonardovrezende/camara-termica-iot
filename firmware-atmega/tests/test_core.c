@@ -8,6 +8,7 @@
 #include "protocol.h"
 #include "plant_sim.h"
 #include "menu.h"
+#include "safety.h"
 
 static bool nearf(float a, float b, float tol) {
     return fabsf(a - b) <= tol;
@@ -96,7 +97,7 @@ static void test_protocol_checksum_and_parser(void) {
     pid_init(&pid, 12.0f, 0.8f, 4.0f, 30.0f);
     pid_compute(&pid, 32.5f, 0.1f);
     char tel[112];
-    proto_format_telemetry(tel, (uint8_t)sizeof(tel), 32.5f, &pid, 45U, 82U, 60U, false, true);
+    proto_format_telemetry(tel, (uint8_t)sizeof(tel), 32.5f, &pid, 45U, 82U, 60U, false, true, SAFETY_OK);
     assert(strncmp(tel, "T,32.50,30.00,2.50,", 19) == 0);
     assert(proto_verify_and_strip(tel));
 
@@ -104,8 +105,19 @@ static void test_protocol_checksum_and_parser(void) {
     pid.last_error = -0.001f;
     pid.term_p     = -0.002f;
     pid.term_d     = -0.004f;
-    proto_format_telemetry(tel, (uint8_t)sizeof(tel), 30.0f, &pid, 0U, 15U, 60U, false, true);
+    proto_format_telemetry(tel, (uint8_t)sizeof(tel), 30.0f, &pid, 0U, 15U, 60U, false, true, SAFETY_OK);
     assert(strstr(tel, "-0.00") == NULL);
+
+    /* Telemetria carrega o código de falha de segurança como 16º campo */
+    proto_format_telemetry(tel, (uint8_t)sizeof(tel), 80.0f, &pid, 100U, 165U, 0U, false, false,
+                           SAFETY_OVERTEMP);
+    assert(proto_verify_and_strip(tel));
+    int fields = 1;
+    for (const char *c = tel; *c; c++) {
+        if (*c == ',') fields++;
+    }
+    assert(fields == 16);
+    assert(tel[strlen(tel) - 1U] == '2');
 }
 
 static void test_menu_navigation_and_editing(void) {
@@ -134,12 +146,89 @@ static void test_menu_navigation_and_editing(void) {
     assert(m.save_requested);
 
     /* Linhas LCD sempre têm exatamente 16 caracteres */
-    menu_telemetry_t tel = {32.4f, 45U, 80U, 60U, false, true};
+    menu_telemetry_t tel = {32.4f, 45U, 80U, 60U, false, true, SAFETY_OK};
     char l0[17], l1[17];
     m.screen = MENU_SCREEN_STATUS;
     menu_format_lines(&m, &pid, &tel, l0, l1);
     assert(strlen(l0) == 16U);
     assert(strlen(l1) == 16U);
+
+    /* Falha de segurança aparece na tela de status sem estourar 16 colunas */
+    tel.fault = SAFETY_SENSOR_FAULT;
+    menu_format_lines(&m, &pid, &tel, l0, l1);
+    assert(strlen(l1) == 16U);
+    assert(strstr(l1, "LM35") != NULL);
+    tel.fault = SAFETY_OVERTEMP;
+    menu_format_lines(&m, &pid, &tel, l0, l1);
+    assert(strlen(l1) == 16U);
+    assert(strstr(l1, "SOBRETEMP") != NULL);
+}
+
+/* Regressão ponto 1: LM35 desconectado (~0 C) ou saturado (~110 C) não pode deixar
+ * a lâmpada ligada com o cooler parado. */
+static void test_safety_sensor_fault(void) {
+    safety_state_t s;
+    safety_init(&s);
+
+    /* Leituras normais não geram falha */
+    for (int i = 0; i < 20; i++) {
+        assert(safety_update(&s, 28.0f) == SAFETY_OK);
+    }
+
+    /* Sensor aberto: precisa de SAFETY_FAULT_SAMPLES leituras seguidas para disparar */
+    for (int i = 0; i < (int)SAFETY_FAULT_SAMPLES - 1; i++) {
+        assert(safety_update(&s, 0.4f) == SAFETY_OK);
+    }
+    assert(safety_update(&s, 0.4f) == SAFETY_SENSOR_FAULT);
+
+    /* Um ruído isolado não reinicia o contador de forma a esconder a falha */
+    assert(safety_update(&s, 28.0f) == SAFETY_SENSOR_FAULT);
+
+    /* Recupera só após SAFETY_RECOVER_SAMPLES leituras válidas consecutivas */
+    safety_init(&s);
+    for (int i = 0; i < (int)SAFETY_FAULT_SAMPLES; i++) safety_update(&s, 109.9f);
+    assert(s.fault == SAFETY_SENSOR_FAULT);
+    for (int i = 0; i < (int)SAFETY_RECOVER_SAMPLES - 1; i++) {
+        assert(safety_update(&s, 30.0f) == SAFETY_SENSOR_FAULT);
+    }
+    assert(safety_update(&s, 30.0f) == SAFETY_OK);
+}
+
+static void test_safety_overtemp_hysteresis(void) {
+    safety_state_t s;
+    safety_init(&s);
+
+    for (int i = 0; i < (int)SAFETY_FAULT_SAMPLES - 1; i++) {
+        assert(safety_update(&s, SAFETY_OVERTEMP_C + 1.0f) == SAFETY_OK);
+    }
+    assert(safety_update(&s, SAFETY_OVERTEMP_C + 1.0f) == SAFETY_OVERTEMP);
+
+    /* Entre o limiar de retorno e o de disparo continua travado */
+    assert(safety_update(&s, SAFETY_OVERTEMP_CLEAR_C + 0.5f) == SAFETY_OVERTEMP);
+    /* Abaixo do limiar de retorno libera */
+    assert(safety_update(&s, SAFETY_OVERTEMP_CLEAR_C - 0.5f) == SAFETY_OK);
+}
+
+static void test_safety_resolve_outputs(void) {
+    /* Normal: repassa carga pedida e PID */
+    safety_outputs_t o = safety_resolve(SAFETY_OK, false, 60U, 40.0f);
+    assert(o.heater_pct == 60U);
+    assert(nearf(o.cooler_pct, 40.0f, 0.001f));
+    assert(o.servo_deg == (uint8_t)(SERVO_CLOSED_DEG + (SERVO_OPEN_DEG - SERVO_CLOSED_DEG) * 0.4f + 0.5f));
+
+    /* Porta aberta: lâmpada desligada e damper aberto (invariante do AGENTS.md) */
+    o = safety_resolve(SAFETY_OK, true, 60U, 40.0f);
+    assert(o.heater_pct == 0U);
+    assert(o.servo_deg == SERVO_OPEN_DEG);
+
+    /* Qualquer falha: lâmpada desligada, cooler 100% e damper aberto */
+    o = safety_resolve(SAFETY_SENSOR_FAULT, false, 100U, 0.0f);
+    assert(o.heater_pct == 0U);
+    assert(nearf(o.cooler_pct, 100.0f, 0.001f));
+    assert(o.servo_deg == SERVO_OPEN_DEG);
+    o = safety_resolve(SAFETY_OVERTEMP, false, 100U, 0.0f);
+    assert(o.heater_pct == 0U);
+    assert(nearf(o.cooler_pct, 100.0f, 0.001f));
 }
 
 int main(void) {
@@ -148,6 +237,9 @@ int main(void) {
     test_closed_loop_plant_convergence();
     test_protocol_checksum_and_parser();
     test_menu_navigation_and_editing();
-    printf("ALL TESTS PASSED (5/5)\n");
+    test_safety_sensor_fault();
+    test_safety_overtemp_hysteresis();
+    test_safety_resolve_outputs();
+    printf("ALL TESTS PASSED (8/8)\n");
     return 0;
 }

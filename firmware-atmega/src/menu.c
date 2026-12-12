@@ -1,5 +1,6 @@
 #include "menu.h"
 #include "config.h"
+#include "safety.h"
 #include <string.h>
 
 static void pad16(char out[17]) {
@@ -157,7 +158,15 @@ void menu_format_lines(const menu_state_t *m,
             if (tel->sim_mode) {
                 p0 = put_str(line0, p0, "S");
             }
-            /* L1: "E:+2.4 F:45% PTA" ou "E:+2.4 F:45% OK " */
+            /* L1: "E:+2.4 F:45%   " (ou alerta de segurança) */
+            if (tel->fault == SAFETY_SENSOR_FAULT) {
+                put_str(line1, 0, "!! FALHA LM35 !!");
+                break;
+            }
+            if (tel->fault == SAFETY_OVERTEMP) {
+                put_str(line1, 0, "!! SOBRETEMP !! ");
+                break;
+            }
             p1 = put_str(line1, p1, "E:");
             p1 = put_fixed(line1, p1, pid->last_error, 1, true);
             p1 = put_str(line1, p1, " F:");

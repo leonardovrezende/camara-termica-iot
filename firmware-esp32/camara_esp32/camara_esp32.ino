@@ -150,10 +150,10 @@ static void handleAtmegaFrame(String line) {
         return;
     }
 
-    /* T,temp,sp,err,P,I,D,cooler,servo,heater,door,kp,ki,kd,sim */
-    String f[16];
+    /* T,temp,sp,err,P,I,D,cooler,servo,heater,door,kp,ki,kd,sim,fault */
+    String f[17];
     int n = 0;
-    splitCsv(line, f, 16, n);
+    splitCsv(line, f, 17, n);
     if (n < 15) {
         Serial.println("[ATMEGA] Frame T incompleto");
         return;
@@ -177,6 +177,7 @@ static void handleAtmegaFrame(String line) {
     doc["ki"]       = f[12].toFloat();
     doc["kd"]       = f[13].toFloat();
     doc["sim"]      = f[14].toInt();
+    doc["fault"]    = (n >= 16) ? f[15].toInt() : 0; /* 0 OK, 1 falha LM35, 2 sobretemperatura */
     doc["rssi"]     = (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0;
     doc["uptime_s"] = millis() / 1000UL;
 

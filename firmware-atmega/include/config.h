@@ -85,6 +85,16 @@
 /* Cooler: duty mínimo efetivo para vencer inércia (0% desliga) */
 #define COOLER_MIN_RUN_PCT  20U
 
+/* Segurança térmica (avaliada a cada ciclo de controle de 100 ms).
+ * LM35 no circuito básico só mede de +2 C a +110 C (saturação com Vref 1,1 V):
+ * leituras fora de [SENSOR_MIN, SENSOR_MAX] indicam sensor aberto, em curto ou saturado. */
+#define SAFETY_SENSOR_MIN_C      5.0f
+#define SAFETY_SENSOR_MAX_C      105.0f
+#define SAFETY_OVERTEMP_C        75.0f   /* desliga a lâmpada e força ventilação máxima */
+#define SAFETY_OVERTEMP_CLEAR_C  70.0f   /* histerese de retorno */
+#define SAFETY_FAULT_SAMPLES     3U      /* 300 ms de leituras ruins para disparar */
+#define SAFETY_RECOVER_SAMPLES   10U     /* 1 s de leituras válidas para liberar falha de sensor */
+
 /* Filtro passa-baixa da derivada do erro (0 < alpha <= 1) */
 #define PID_D_FILTER_ALPHA  0.30f
 

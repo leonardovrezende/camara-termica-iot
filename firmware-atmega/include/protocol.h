@@ -40,7 +40,8 @@ void    proto_format_telemetry(char *buf,
                                uint8_t servo_deg,
                                uint8_t heater_pct,
                                bool door_open,
-                               bool sim_mode);
+                               bool sim_mode,
+                               uint8_t fault);
 void    proto_format_ack(char *buf, uint8_t buf_size, const char *tag);
 void    proto_format_err(char *buf, uint8_t buf_size, const char *reason);
 

@@ -225,8 +225,9 @@ void proto_format_telemetry(char *buf,
                             uint8_t servo_deg,
                             uint8_t heater_pct,
                             bool door_open,
-                            bool sim_mode) {
-    /* T,temp,sp,err,P,I,D,cooler,servo,heater,door,kp,ki,kd,sim*CS\n */
+                            bool sim_mode,
+                            uint8_t fault) {
+    /* T,temp,sp,err,P,I,D,cooler,servo,heater,door,kp,ki,kd,sim,fault*CS\n */
     uint8_t pos = 0;
     pos = append_str(buf, pos, buf_size, "T,");
     pos = append_fixed2(buf, pos, buf_size, temp_c);
@@ -256,6 +257,8 @@ void proto_format_telemetry(char *buf,
     pos = append_fixed2(buf, pos, buf_size, pid->kd);
     pos = append_char(buf, pos, buf_size, ',');
     pos = append_uint(buf, pos, buf_size, sim_mode ? 1U : 0U);
+    pos = append_char(buf, pos, buf_size, ',');
+    pos = append_uint(buf, pos, buf_size, fault);
     finalize_frame(buf, pos, buf_size);
 }
 

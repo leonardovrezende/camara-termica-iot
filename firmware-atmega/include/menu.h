@@ -31,6 +31,7 @@ typedef struct {
     uint8_t heater_pct;
     bool    door_open;
     bool    sim_mode;
+    uint8_t fault;      /* safety_fault_t (0 = OK) */
 } menu_telemetry_t;
 
 void menu_init(menu_state_t *m);
