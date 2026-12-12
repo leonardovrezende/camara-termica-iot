@@ -12,7 +12,6 @@ typedef enum {
     MENU_SCREEN_EDIT_KP,
     MENU_SCREEN_EDIT_KI,
     MENU_SCREEN_EDIT_KD,
-    MENU_SCREEN_EDIT_HEATER,
     MENU_SCREEN_EDIT_SIM,
     MENU_SCREEN_COUNT
 } menu_screen_t;
@@ -27,8 +26,6 @@ typedef struct {
 typedef struct {
     float   temp_c;
     uint8_t cooler_pct;
-    uint8_t servo_deg;
-    uint8_t heater_pct;
     bool    door_open;
     bool    sim_mode;
     uint8_t fault;      /* safety_fault_t (0 = OK) */
@@ -40,7 +37,6 @@ void menu_handle_input(menu_state_t *m,
                        bool short_press,
                        bool long_press,
                        pid_ctrl_t *pid,
-                       uint8_t *heater_pct,
                        bool *sim_mode);
 void menu_format_lines(const menu_state_t *m,
                        const pid_ctrl_t *pid,

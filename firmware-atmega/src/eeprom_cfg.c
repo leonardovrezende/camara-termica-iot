@@ -2,7 +2,7 @@
 #include <avr/eeprom.h>
 #include <stddef.h>
 
-#define CFG_MAGIC 0xCA3BU /* v2: sem sim_mode (registros v1 são descartados) */
+#define CFG_MAGIC 0xCA3CU /* v3: só ganhos e setpoint (registros antigos são descartados) */
 
 typedef struct {
     uint16_t        magic;

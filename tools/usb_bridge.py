@@ -73,13 +73,13 @@ def atmega_to_esp(
                     if verbose or (now - last_print) >= 2.0:
                         last_print = now
                         f = line.split("*")[0].split(",")
-                        if len(f) >= 15:
+                        if len(f) >= 14:
                             print(
                                 f"[AVR->ESP] T={f[1]}C SP={f[2]}C E={f[3]} "
                                 f"P={f[4]} I={f[5]} D={f[6]} "
-                                f"Cooler={f[7]}% Servo={f[8]}deg Heat={f[9]}% Door={f[10]} "
-                                f"(Kp={f[11]} Ki={f[12]} Kd={f[13]} Sim={f[14]})"
-                                + (f" FAULT={f[15]}" if len(f) >= 16 and f[15] != "0" else ""),
+                                f"Cooler={f[7]}% Door={f[8]} "
+                                f"(Kp={f[9]} Ki={f[10]} Kd={f[11]} Sim={f[12]})"
+                                + (f" FAULT={f[13]}" if f[13] != "0" else ""),
                                 flush=True,
                             )
                 else:

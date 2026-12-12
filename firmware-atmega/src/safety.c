@@ -47,33 +47,11 @@ safety_fault_t safety_update(safety_state_t *s, float temp_c) {
     return s->fault;
 }
 
-safety_outputs_t safety_resolve(safety_fault_t fault,
-                                bool door_open,
-                                uint8_t heater_cmd_pct,
-                                float pid_out_pct) {
-    safety_outputs_t o;
-
+float safety_cooler_cmd(safety_fault_t fault, float pid_out_pct) {
     if (fault != SAFETY_OK) {
-        /* Falha: desliga a lâmpada e força ventilação máxima */
-        o.heater_pct = 0U;
-        o.cooler_pct = 100.0f;
-        o.servo_deg  = SERVO_OPEN_DEG;
-        return o;
+        return 100.0f;
     }
-
-    if (pid_out_pct < 0.0f) pid_out_pct = 0.0f;
-    if (pid_out_pct > 100.0f) pid_out_pct = 100.0f;
-
-    o.heater_pct = (heater_cmd_pct > 100U) ? 100U : heater_cmd_pct;
-    o.cooler_pct = pid_out_pct;
-
-    if (door_open) {
-        /* Porta aberta: desliga a carga térmica e abre o damper */
-        o.heater_pct = 0U;
-        o.servo_deg  = SERVO_OPEN_DEG;
-    } else {
-        float span  = (float)(SERVO_OPEN_DEG - SERVO_CLOSED_DEG);
-        o.servo_deg = (uint8_t)((float)SERVO_CLOSED_DEG + (span * pid_out_pct) / 100.0f + 0.5f);
-    }
-    return o;
+    if (pid_out_pct < 0.0f) return 0.0f;
+    if (pid_out_pct > 100.0f) return 100.0f;
+    return pid_out_pct;
 }

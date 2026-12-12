@@ -122,11 +122,6 @@ bool proto_parse_command(const char *raw_line, proto_cmd_t *out) {
         out->type = PROTO_CMD_SET_SP;
         return true;
     }
-    if (strcmp(key, "HEAT") == 0) {
-        if (!parse_float_field(val, &out->val1)) return false;
-        out->type = PROTO_CMD_SET_HEATER;
-        return true;
-    }
     if (strcmp(key, "SIM") == 0) {
         if (!parse_float_field(val, &out->val1)) return false;
         out->type = PROTO_CMD_SET_SIM;
@@ -222,12 +217,10 @@ void proto_format_telemetry(char *buf,
                             float temp_c,
                             const pid_ctrl_t *pid,
                             uint8_t cooler_pct,
-                            uint8_t servo_deg,
-                            uint8_t heater_pct,
                             bool door_open,
                             bool sim_mode,
                             uint8_t fault) {
-    /* T,temp,sp,err,P,I,D,cooler,servo,heater,door,kp,ki,kd,sim,fault*CS\n */
+    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault*CS\n */
     uint8_t pos = 0;
     pos = append_str(buf, pos, buf_size, "T,");
     pos = append_fixed2(buf, pos, buf_size, temp_c);
@@ -243,10 +236,6 @@ void proto_format_telemetry(char *buf,
     pos = append_fixed2(buf, pos, buf_size, pid->term_d);
     pos = append_char(buf, pos, buf_size, ',');
     pos = append_uint(buf, pos, buf_size, cooler_pct);
-    pos = append_char(buf, pos, buf_size, ',');
-    pos = append_uint(buf, pos, buf_size, servo_deg);
-    pos = append_char(buf, pos, buf_size, ',');
-    pos = append_uint(buf, pos, buf_size, heater_pct);
     pos = append_char(buf, pos, buf_size, ',');
     pos = append_uint(buf, pos, buf_size, door_open ? 1U : 0U);
     pos = append_char(buf, pos, buf_size, ',');

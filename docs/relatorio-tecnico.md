@@ -8,7 +8,7 @@ Entrega: 16/12/2026
 
 Este projeto implementa uma câmara térmica em escala reduzida para simular a refrigeração de um rack de servidores com controle em malha fechada. Em racks reais, a carga térmica varia ao longo do tempo e sistemas liga/desliga desperdiçam energia além de provocar oscilações de temperatura. A proposta substitui o acionamento binário por um controlador PID rodando em C bare metal no ATmega328P, combinado a um ESP32 que envia telemetria e recebe ajustes remotos em nuvem via MQTT.
 
-A planta usa uma caixa de MDF de aproximadamente 30 x 20 x 20 cm com porta articulada. Um resistor de potência de 22 Ω / 25 W simula o calor dissipado pelos servidores. O sistema mede a temperatura interna com um sensor analógico LM35, detecta abertura da porta com uma chave fim de curso e atua sobre dois mecanismos: a rotação de um cooler DC 12 V (exaustor) e a abertura de uma aleta (damper) movida por um servomotor SG90.
+A planta usa uma caixa de MDF de aproximadamente 30 x 20 x 20 cm com porta articulada. Uma lâmpada halógena de 60 W, sempre ligada num canal próprio da fonte DC, simula o calor dissipado pelos servidores. Na bancada, com 30,7 V, ela consome cerca de 0,23 A (~7 W). A carga térmica não é controlada pelo sistema, como num rack real em que a dissipação dos servidores é uma perturbação. O sistema mede a temperatura interna com um sensor analógico LM35, detecta a abertura da porta com uma chave fim de curso e atua sobre um único mecanismo: a rotação de um cooler DC 12 V (exaustor).
 
 ## 2. Diagrama do sistema
 
@@ -19,8 +19,7 @@ flowchart LR
     ENC["Encoder rotativo (D2, D3, D4)"] --> AVR
     AVR --> LCD["LCD 16x2 HD44780\n4 bits (D5-D8, D12, D13)"]
     AVR --> FAN["Cooler 12 V\nTIP122 + 1N4007 (D11 / Timer2)"]
-    AVR --> SERVO["Servo SG90\ndamper (D9 / Timer1 OC1A)"]
-    AVR --> HEAT["Resistor 22 R 25 W\nSparkFun PRT-11214 (D10 / Timer1 OC1B)"]
+    LAMP["Lâmpada halógena 60 W\nsempre ligada (canal próprio da fonte)"] -.->|"calor"| LM35
     AVR <-->|"UART 38400 bps\nDivisor 1k/2k no TX"| ESP["ESP32\nWi-Fi + MQTT"]
     ESP <-->|"TCP 1883"| BROKER["Broker MQTT\nbroker.emqx.io"]
     BROKER <-->|"WSS 8084"| WEB["Dashboard Web\ndocs/index.html"]
@@ -30,16 +29,15 @@ flowchart LR
 
 | Componente | Função no sistema | Interface / Alimentação |
 |---|---|---|
-| Arduino Uno (ATmega328P, 16 MHz) | Controlador PID bare metal e interface local | 5 V (via LM2596) |
+| Arduino Uno (ATmega328P, 16 MHz) | Controlador PID bare metal e interface local | 5,0 V do canal de lógica da fonte DC (pino `5V`) |
 | ESP32-WROOM-32 | Gateway UART para Wi-Fi e MQTT | 5 V no pino VIN / 3,3 V lógico |
 | LM35 | Sensor analógico de temperatura (10 mV/°C) | ADC0 (`A0`), Vref interna 1,1 V |
 | Chave fim de curso KW4-3Z-3 | Detecção de porta aberta | `A1` (`INPUT_PULLUP`), COM no GND e NC em `A1` |
 | Display LCD 1602A (HD44780) | Exibição de temperatura, erro e menu PID | 4 bits em `D5`..`D8`, `D12` (RS), `D13` (E) |
 | Encoder rotativo com botão | Navegação e sintonia local de Kp, Ki, Kd e Setpoint | `D2` (`INT0`), `D3` (`INT1`), `D4` (botão) |
 | Cooler DC 12 V | Carga indutiva controlada (exaustor) | 12 V chaveado por TIP122 + diodo 1N4007 (`D11`) |
-| Servomotor TowerPro SG90 | Damper para controle de fluxo de ar | 5 V, sinal PWM 50 Hz em `D9` (`OC1A`) |
-| Resistor 22 Ω / 25 W + SparkFun PRT-11214 | Carga térmica simulada (~6,5 W em 12 V) | 12 V chaveado via MOSFET em `D10` (`OC1B`) |
-| Fonte de bancada + conversor LM2596 | Barramento 12 V (limite 2,5 A) e regulagem para 5,0 V | GND comum a todas as placas |
+| Lâmpada halógena 60 W | Carga térmica constante (perturbação, fora da malha) | Canal próprio da fonte DC (30,7 V, ~0,23 A) |
+| Fonte DC de bancada multicanal | Canal da lâmpada; canal de lógica em 5,0 V (limite ~1 A) para Uno, ESP32 e LM35 | Lógica com GND comum na protoboard |
 
 ### Cuidados de interface elétrica
 
@@ -54,7 +52,7 @@ No acionamento do cooler 12 V, um resistor de 1 kΩ limita a corrente de base do
 O firmware do ATmega328P usa o Timer0 em modo CTC (`OCR0A = 249`, prescaler 64) para gerar um tick fixo de 1 ms. A interrupção apenas incrementa o contador de ticks; o laço principal despacha quatro tarefas periódicas com fases defasadas para evitar picos de carga:
 
 - Leitura de entradas (`10 ms`): debounce do botão do encoder (distingue clique curto e pressão longa de 800 ms) e da chave fim de curso.
-- Malha de controle PID (`100 ms`, 10 Hz): leitura da temperatura (média de 16 amostras do ADC0), cálculo do PID e atualização do cooler, do servo e do aquecedor.
+- Malha de controle PID (`100 ms`, 10 Hz): leitura da temperatura (média de 16 amostras do ADC0), cálculo do PID, supervisão de segurança e atualização do cooler.
 - Atualização do LCD (`200 ms`, 5 Hz): reescreve apenas as linhas que mudaram, evitando cintilação.
 - Telemetria serial (`500 ms`, 2 Hz): envia o frame ASCII com checksum XOR ao ESP32.
 
@@ -66,7 +64,7 @@ Como o sistema atua resfriando a câmara, o erro é definido como:
 e(t) = T(t) - Setpoint
 ```
 
-Quando a temperatura interna ultrapassa o setpoint, o erro é positivo e a ação de controle cresce de 0% a 100%, acelerando o cooler e abrindo o servo damper proporcionalmente entre 15° e 165°. A lei discreta executada a cada `dt = 0,1 s` calcula os três termos separadamente para exibição local e na nuvem:
+Quando a temperatura interna ultrapassa o setpoint, o erro é positivo e a ação de controle cresce de 0% a 100%, acelerando o cooler. A lei discreta executada a cada `dt = 0,1 s` calcula os três termos separadamente para exibição local e na nuvem:
 
 - Proporcional: `P = Kp * e[k]`
 - Integral: `I = Ki * integral`, com anti-windup condicional (a integração para quando a saída satura em 0% ou 100% no mesmo sentido do erro)
@@ -74,23 +72,23 @@ Quando a temperatura interna ultrapassa o setpoint, o erro é positivo e a açã
 
 Para vencer a inércia inicial do cooler DC 12 V, qualquer comando diferente de zero mapeia linearmente a faixa de 1% a 100% para 20% a 100% de duty cycle no Timer2, enquanto 0% zera `OCR2A` completamente.
 
-Quando a chave fim de curso indica porta aberta, o firmware desliga o resistor de 25 W (`heater = 0%`) por segurança e abre o damper para 165°, registrando o evento no LCD e no dashboard.
+Quando a chave fim de curso indica porta aberta, o evento é registrado no LCD e no dashboard. Como a lâmpada não é controlável, a única ação de segurança disponível é a ventilação: com falha do sensor ou sobretemperatura (≥ 75 °C, limite da caixa de MDF), o cooler é forçado a 100%.
 
 ## 4. Arquitetura do código-fonte
 
 ### ATmega328P (`firmware-atmega/`)
 
-Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Arduino, ocupando 15.656 bytes de flash (47,8%) e 1.064 bytes de SRAM (52,0%). Os módulos ficam separados em `src/` e `include/`:
+Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Arduino, ocupando 14.568 bytes de flash (44,5%) e 1.015 bytes de SRAM (49,6%). Os módulos ficam separados em `src/` e `include/`:
 
 - `scheduler.c`: base de tempo de 1 ms no Timer0 e despacho cooperativo.
 - `adc.c`: configuração do ADC0 com referência interna de 1,1 V (resolução de ~0,107 °C/step no LM35) e média de 16 leituras.
-- `actuators.c`: Timer1 em Fast PWM 50 Hz (`ICR1 = 39999`) para Servo SG90 (`OC1A`) e aquecedor (`OC1B`), e Timer2 em Phase-Correct PWM ~245 Hz (`OC2A`) para o cooler.
+- `actuators.c`: Timer2 em Phase-Correct PWM ~245 Hz (`OC2A`) para o cooler. O Timer1 fica livre.
 - `encoder.c`: decodificação em quadratura via `INT0` e `INT1` usando tabela Gray code de 16 estados, imune a bounce mecânico.
-- `lcd.c` e `menu.c`: driver HD44780 em 4 bits com cache de linha e menu rotativo para telas de status, termos P/I/D e edição de Setpoint, Kp, Ki, Kd, carga térmica e modo de simulação. Pressão longa no botão salva a configuração na EEPROM.
+- `lcd.c` e `menu.c`: driver HD44780 em 4 bits com cache de linha e menu rotativo para telas de status, termos P/I/D e edição de Setpoint, Kp, Ki, Kd e modo de simulação. Pressão longa no botão salva a configuração na EEPROM.
 - `eeprom_cfg.c`: gravação de ganhos e setpoint na EEPROM interna com palavra mágica (`0xCA3A`) e checksum XOR.
 - `uart.c` e `protocol.c`: USART0 a 38400 bps (`U2X0 = 1`, erro de 0,16% a 16 MHz) com buffers circulares em interrupção e frames ASCII com checksum XOR no formato `*XX`.
-- `safety.c`: supervisão de segurança independente do PID. Leituras fora da faixa física do LM35 (< 5 °C ou > 105 °C) por 300 ms indicam sensor aberto, em curto ou saturado (com pull-down de 100 kΩ em `A0`, fio solto lê 0 V). Temperatura ≥ 75 °C por 300 ms indica sobretemperatura, liberada abaixo de 70 °C. Em ambos os casos o PID fica em espera, a carga térmica é desligada e cooler e damper vão ao máximo. O código de falha segue como 16º campo da telemetria, e um watchdog de 500 ms reinicia o chip se o laço principal travar.
-- `plant_sim.c`: modelo térmico de 1ª ordem selecionável em tempo real (`SIM=1`) para validar a malha fechada na bancada antes da montagem da maquete.
+- `safety.c`: supervisão de segurança independente do PID. Leituras fora da faixa física do LM35 (< 5 °C ou > 105 °C) por 300 ms indicam sensor aberto, em curto ou saturado (com pull-down de 100 kΩ em `A0`, fio solto lê 0 V). Temperatura ≥ 75 °C por 300 ms indica sobretemperatura, liberada abaixo de 70 °C. Em ambos os casos o PID fica em espera e o cooler vai a 100%. O código de falha segue como 16º campo da telemetria, e um watchdog de 500 ms reinicia o chip se o laço principal travar.
+- `plant_sim.c`: modelo térmico de 1ª ordem com a lâmpada sempre ligada (cooler desligado: ~46 °C; cooler a 100%: ~28 °C, com ambiente de 25 °C) selecionável em tempo real (`SIM=1`) para validar a malha fechada na bancada antes da montagem da maquete.
 
 ### ESP32 (`firmware-esp32/camara_esp32/`)
 
@@ -100,13 +98,13 @@ As credenciais de Wi-Fi e o endereço do broker ficam gravados na NVS via `Prefe
 
 ### Interface gráfica em nuvem (`docs/index.html`)
 
-O dashboard é uma página HTML/JS única que conecta direto ao broker MQTT por WebSocket seguro (`wss://broker.emqx.io:8084/mqtt`) usando MQTT.js e Chart.js. Exibe em tempo real a temperatura, o estado da porta, o erro do controlador, os três termos do PID (`Kp*e`, `Ki*integral(e)`, `Kd*de/dt`), a saída dos atuadores e os campos para alterar Setpoint, `Kp`, `Ki`, `Kd` e carga térmica diretamente da página.
+O dashboard é uma página HTML/JS única que conecta direto ao broker MQTT por WebSocket seguro (`wss://broker.emqx.io:8084/mqtt`) usando MQTT.js e Chart.js. Exibe em tempo real a temperatura, o estado da porta, o erro do controlador, os três termos do PID (`Kp*e`, `Ki*integral(e)`, `Kd*de/dt`), a saída do cooler, o estado de segurança e os campos para alterar Setpoint, `Kp`, `Ki` e `Kd` diretamente da página.
 
 ## 5. Testes realizados e conclusões
 
 ### Testes unitários (host)
 
-A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c` e `menu.c`) foi compilada com `gcc` e validada por oito suítes em `firmware-atmega/tests/test_core.c`:
+A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c` e `menu.c`) foi compilada com `gcc` e validada por nove suítes em `firmware-atmega/tests/test_core.c`:
 
 1. Direção de atuação e cálculo dos termos P, I e D no resfriamento.
 2. Bloqueio de windup integral sob saturação prolongada em 100%.
@@ -115,13 +113,14 @@ A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c` e 
 5. Navegação, edição e formatação exata de 16 colunas no menu do LCD, incluindo os alertas de segurança.
 6. Detecção de falha do LM35 com confirmação de 300 ms e recuperação só após 1 s de leituras válidas.
 7. Sobretemperatura com histerese (dispara em 75 °C, libera em 70 °C).
-8. Decisão final dos atuadores: porta aberta e falhas desligam a carga térmica e abrem o damper.
+8. Comando final do cooler: saída do PID limitada a 0–100% e ventilação máxima com qualquer falha.
+9. Planta simulada com a lâmpada sempre ligada: aquece sem cooler, resfria perto do ambiente com cooler a 100% e perde mais calor com a porta aberta.
 
 O firmware completo (`.elf`) também foi executado no emulador `simavr` com tensões injetadas em `ADC0`: 300 mV (29,97 °C, operação normal), 0 V (`fault=1` em menos de 1 s), retorno a 300 mV (recuperação após 1 s), 800 mV (`fault=2`) e 690 mV (liberação pela histerese), sem nenhum reset do watchdog ao longo de 12 s simulados.
 
 ### Testes de integração no hardware real (bancada sem maquete)
 
-Os firmwares foram gravados no Arduino Uno (`/dev/ttyACM0`) e no ESP32-D0WD (`/dev/ttyACM1`), interligados via `tools/usb_bridge.py` com o ESP32 conectado ao Wi-Fi e ao broker público `broker.emqx.io`:
+Os resultados abaixo foram obtidos com uma versão anterior do firmware, que ainda controlava um aquecedor e um damper. Eles validam a malha PID, o protocolo e o anti-windup, mas precisam ser repetidos com a versão atual (somente cooler). Os firmwares foram gravados no Arduino Uno (`/dev/ttyACM0`) e no ESP32-D0WD (`/dev/ttyACM1`), interligados via `tools/usb_bridge.py` com o ESP32 conectado ao Wi-Fi e ao broker público `broker.emqx.io`:
 
 - Partindo de 26,08 °C com setpoint de 30,00 °C, carga térmica em 60% e ganhos `Kp = 12,0`, `Ki = 0,8`, `Kd = 4,0`, a temperatura atingiu pico de 33,19 °C e estabilizou exatamente em 30,00 °C (`erro = 0,00 °C`, `P = 0,00`, `I = 79,50`, `D = 0,00`, cooler em 80% e servo em 134°).
 - Ao acionar a abertura simulada de porta pelo navegador (`{"door":1}`), o ATmega respondeu `ACK,DOOR`, zerou a carga térmica (`0%`) e abriu o damper para `165°`. Quando o cooler atingiu 0% com erro negativo (`-4,14 °C`), o termo integral manteve-se travado em `47,60`, confirmando o anti-windup em execução no chip.
@@ -129,9 +128,9 @@ Os firmwares foram gravados no Arduino Uno (`/dev/ttyACM0`) e no ESP32-D0WD (`/d
 
 ### Testes na maquete física (preencher no laboratório)
 
-- [PREENCHER NO LAB] Medição de tensão no LM2596 (`5,00 V`) e corrente máxima na fonte de bancada (`12,0 V`).
+- [PREENCHER NO LAB] Tensão e corrente do canal de lógica (`5,00 V`) e do canal da lâmpada (30,7 V, ~0,23 A medidos na bancada).
 - [PREENCHER NO LAB] Calibração do LM35 contra termômetro de referência e validação do LCD 16x2 + encoder + fim de curso KW4-3Z-3.
-- [PREENCHER NO LAB] Curva de temperatura real com carga térmica ligada na caixa de MDF, ganhos finais sintonizados (`Kp`, `Ki`, `Kd`) e fotos da montagem.
+- [PREENCHER NO LAB] Curva de temperatura real com a lâmpada ligada na caixa de MDF, ganhos finais sintonizados (`Kp`, `Ki`, `Kd`) e fotos da montagem.
 
 ### Conclusões
 

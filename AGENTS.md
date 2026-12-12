@@ -4,12 +4,12 @@ Controlador PID em C bare metal no ATmega328P integrado a um ESP32 (MQTT) e dash
 
 ## Estrutura
 - `firmware-atmega/`: firmware C11 bare metal (`avr-gcc` + `avrdude`, zero bibliotecas Arduino).
-  - `include/` e `src/`: módulos `scheduler` (Timer0 1 ms), `pid`, `adc` (LM35 Vref 1,1 V), `actuators` (Timer1 Servo/Aquecedor 50 Hz, Timer2 Cooler ~245 Hz), `lcd` (HD44780 4-bit), `encoder` (INT0/INT1 + botão + fim de curso), `menu`, `eeprom_cfg`, `protocol` (NMEA `*CS`), `plant_sim` (planta térmica de bancada), `safety` (falha do LM35 e sobretemperatura).
+  - `include/` e `src/`: módulos `scheduler` (Timer0 1 ms), `pid`, `adc` (LM35 Vref 1,1 V), `actuators` (só o cooler, Timer2 ~245 Hz), `lcd` (HD44780 4-bit), `encoder` (INT0/INT1 + botão + fim de curso), `menu`, `eeprom_cfg`, `protocol` (NMEA `*CS`), `plant_sim` (planta térmica de bancada), `safety` (falha do LM35 e sobretemperatura).
   - `tests/test_core.c`: testes unitários em host (`gcc`) para PID, anti-windup, convergência, protocolo, menu e segurança.
 - `firmware-esp32/camara_esp32/`: sketch Arduino do ESP32 (`UART2` GPIO16/17 <-> ATmega, Wi-Fi salvo na NVS via serial, MQTT em `broker.emqx.io`).
 - `docs/index.html`: dashboard web estático (MQTT over WSS + Chart.js, publicado via GitHub Pages sem build step).
 - `docs/relatorio-tecnico.md`: relatório técnico do Projeto C.
-- `hardware/wokwi/NN-etapa/`: uma pasta por etapa de montagem (`diagram.json`, custom chip do LM35, `wokwi.toml`, ligações e roteiro de teste). Toda mudança estrutural de montagem ganha uma nova etapa.
+- `hardware/wokwi/NN-etapa/`: uma pasta por etapa de montagem: `montagem.svg` (gerado por `montagem.py`, inclui fonte, protoboard e tensões), `diagram.json` do Wokwi (sem capacitor, e só a 1ª placa simula no wokwi.com), custom chip do LM35, `wokwi.toml`, ligações e roteiro de teste. Toda mudança estrutural de montagem ganha uma nova etapa.
 - `tools/usb_bridge.py`: ponte USB de bancada (`/dev/ttyACM0` <-> `/dev/ttyACM1`) + servidor HTTP local em `:8080`.
 
 ## Comandos
@@ -21,17 +21,18 @@ Controlador PID em C bare metal no ATmega328P integrado a um ESP32 (MQTT) e dash
 
 ## Invariantes
 - O ATmega328P nunca usa bibliotecas Arduino (`Arduino.h`, `Servo.h`, `LiquidCrystal.h`, etc.): tudo é acesso direto a registradores AVR.
-- Nenhum conflito entre timers: Timer0 = scheduler 1 ms, Timer1 = Servo (`OC1A`/D9) + Aquecedor (`OC1B`/D10) a 50 Hz, Timer2 = Cooler (`OC2A`/D11) Phase-Correct ~245 Hz.
+- Nenhum conflito entre timers: Timer0 = scheduler 1 ms, Timer1 = livre, Timer2 = Cooler (`OC2A`/D11) Phase-Correct ~245 Hz.
+- A carga térmica é uma lâmpada halógena de 60 W sempre ligada num canal próprio da fonte DC (fora da malha). O projeto não tem aquecedor controlado nem servo/damper: o único atuador é o cooler.
 - Toda alteração de lógica pura (`pid`, `protocol`, `plant_sim`, `menu`, `safety`) ganha teste de regressão em `tests/test_core.c` antes da correção.
 - Credenciais Wi-Fi nunca entram no git (`secrets.h` está no `.gitignore`; preferência é gravar na NVS pelo comando serial `WIFI,<ssid>,<senha>`).
-- Segurança térmica: com falha do LM35 ou sobretemperatura (`fault != 0`), lâmpada `0%`, cooler `100%` e damper `165°`, decididos em `safety_resolve()`. O modo SIM no boot vem só do build, nunca da EEPROM. Watchdog de 500 ms ativo no loop principal.
-- Segurança térmica: com a porta aberta (`A1 = LOW` ou `DOOR=1`), o aquecedor é forçado para `0%` e o damper abre para `165°`.
+- Segurança térmica: com falha do LM35 ou sobretemperatura (`fault != 0`, limite de 75 °C da caixa de MDF), cooler `100%` via `safety_cooler_cmd()`. O modo SIM no boot vem só do build, nunca da EEPROM. Watchdog de 500 ms ativo no loop principal.
+- Porta aberta (`A1 = LOW` ou `DOOR=1` no modo SIM) é só monitorada e reportada (LCD, telemetria e, no modo SIM, maior perda térmica da planta).
 
 ## Armadilhas
 - **Toolchain fora do PATH nesta máquina:** `export PATH="$HOME/.local/opt/avr/usr/bin:$HOME/.local/opt/arduino-cli:$HOME/.arduino15/packages/arduino/tools/avrdude/8.0.0-arduino1/bin:$PATH"` (inclui `simavr`/`libsimavr` para rodar o `.elf` emulado).
 - **Divisor resistivo na UART:** `D1` (TX do Uno, 5 V) precisa passar por `1 kΩ` / `2 kΩ` antes de entrar no `GPIO16` (RX2 do ESP32, 3,3 V). Nunca ligar direto.
 - **Upload USB no Uno na maquete:** desconectar o fio de `D0` (RX) vindo do ESP32 durante o `avrdude`, pois `D0/D1` são compartilhados com o conversor USB-Serial do Uno.
-- **LM2596:** medir `5,00 V` na saída com multímetro antes de plugar Uno, ESP32, LCD e SG90.
+- **Alimentação:** Uno (`5V`), ESP32 (`VIN`) e LM35 vêm do canal de lógica da fonte em `5,00 V` (limite ~1 A) pela protoboard; ajustar e medir antes de conectar as placas.
 - **Buffer RX do ESP32:** manter `Serial.setRxBufferSize(1024)` e `Serial2.setRxBufferSize(1024)` antes de `.begin()` para não truncar frames durante `mqtt.publish()`.
 - **Wi-Fi do ESP32:** somente redes 2,4 GHz.
 - **Uno Rev1/Rev2 (`2341:0001`, ATmega8U2 `bcdDevice 0.01`):** deixar o Uno transmitindo pela USB por vários minutos sem ninguém lendo `/dev/ttyACM0` corrompe o ring buffer de 128 bytes do chip auxiliar `8U2` (frames intercalados). Basta desplugar e replugar o cabo USB do Uno; na maquete isso não ocorre porque a UART vai direto por `D0/D1`.

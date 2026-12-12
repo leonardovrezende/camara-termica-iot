@@ -18,20 +18,11 @@ typedef struct {
     uint8_t        hot_count;  /* leituras consecutivas acima de SAFETY_OVERTEMP_C */
 } safety_state_t;
 
-typedef struct {
-    uint8_t heater_pct;
-    float   cooler_pct;
-    uint8_t servo_deg;
-} safety_outputs_t;
-
 void           safety_init(safety_state_t *s);
 safety_fault_t safety_update(safety_state_t *s, float temp_c);
 
-/* Decide o comando final dos atuadores a partir da falha ativa, da porta,
- * da carga pedida pelo usuário e da saída do PID (0..100%). */
-safety_outputs_t safety_resolve(safety_fault_t fault,
-                                bool door_open,
-                                uint8_t heater_cmd_pct,
-                                float pid_out_pct);
+/* Comando final do cooler (0..100%) a partir da falha ativa e da saída do PID.
+ * Como a lâmpada não é controlável, qualquer falha força ventilação máxima. */
+float safety_cooler_cmd(safety_fault_t fault, float pid_out_pct);
 
 #endif /* SAFETY_H */

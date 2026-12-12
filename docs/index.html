@@ -371,14 +371,9 @@
       <div class="bar-bg"><div class="bar-fill" id="barCooler"></div></div>
     </div>
     <div class="card">
-      <div class="kpi-label">Damper (Servo SG90)</div>
-      <div class="kpi-value num" id="kpiServo">-- °</div>
-      <div class="bar-bg"><div class="bar-fill" id="barServo" style="background:#a78bfa"></div></div>
-    </div>
-    <div class="card">
-      <div class="kpi-label">Carga Térmica (22Ω)</div>
-      <div class="kpi-value num" id="kpiHeater">-- %</div>
-      <div class="bar-bg"><div class="bar-fill" id="barHeater" style="background:#f59e0b"></div></div>
+      <div class="kpi-label">Carga Térmica</div>
+      <div class="kpi-value">Lâmpada</div>
+      <div class="kpi-sub">Halógena sempre ligada (~7 W, fora da malha)</div>
     </div>
   </section>
 
@@ -451,21 +446,11 @@
           <button id="btnResetI" title="Zera o acumulador integral">Zerar I</button>
         </div>
 
-        <div style="margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);">
-          <label class="field">
-            <span class="field-head">
-              <span>Carga Térmica do Rack (Resistor 22Ω / 25W)</span>
-              <code id="lblHeater">60%</code>
-            </span>
-            <input type="range" id="inHeater" min="0" max="100" step="5" value="60">
-          </label>
-        </div>
-
         <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
           <div class="kpi-label" style="margin-bottom: 8px;">Bancada e Perturbação</div>
           <div class="btn-row">
             <button id="btnToggleSim">Modo Simulação: --</button>
-            <button id="btnToggleDoor">Simular Porta: --</button>
+            <button id="btnToggleDoor" title="Só tem efeito no modo simulação; no modo real a porta vem do fim de curso">Simular Porta: --</button>
           </div>
         </div>
 
@@ -587,11 +572,6 @@
       $("kpiCooler").textContent = `${d.cooler} %`;
       $("barCooler").style.width = `${Math.min(100, Math.max(0, d.cooler))}%`;
 
-      $("kpiServo").textContent  = `${d.servo} °`;
-      $("barServo").style.width  = `${Math.min(100, Math.max(0, (d.servo / 180) * 100))}%`;
-
-      $("kpiHeater").textContent = `${d.heater} %`;
-      $("barHeater").style.width = `${Math.min(100, Math.max(0, d.heater))}%`;
 
       $("termP").textContent = `${Number(d.p) >= 0 ? "+" : ""}${Number(d.p).toFixed(2)}`;
       $("termI").textContent = `${Number(d.i) >= 0 ? "+" : ""}${Number(d.i).toFixed(2)}`;
@@ -626,8 +606,6 @@
         $("inKp").value     = Number(d.kp).toFixed(2);
         $("inKi").value     = Number(d.ki).toFixed(2);
         $("inKd").value     = Number(d.kd).toFixed(2);
-        $("inHeater").value = d.heater;
-        $("lblHeater").textContent = `${d.heater}%`;
       }
 
       pushSeries(chartTemp, nowStr, [Number(d.temp), Number(d.sp), errVal]);
@@ -703,13 +681,6 @@
 
     $("btnSaveEeprom").addEventListener("click", () => sendCmd({ save: true }, "Solicitada gravação na EEPROM."));
     $("btnResetI").addEventListener("click", () => sendCmd({ reset_i: true }, "Integral zerado."));
-
-    $("inHeater").addEventListener("input", (e) => {
-      $("lblHeater").textContent = `${e.target.value}%`;
-    });
-    $("inHeater").addEventListener("change", (e) => {
-      sendCmd({ heater: parseInt(e.target.value, 10) }, `Carga térmica ajustada para ${e.target.value}%.`);
-    });
 
     $("btnToggleSim").addEventListener("click", () => {
       const next = currentSim ? 0 : 1;

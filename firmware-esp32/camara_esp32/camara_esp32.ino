@@ -150,11 +150,11 @@ static void handleAtmegaFrame(String line) {
         return;
     }
 
-    /* T,temp,sp,err,P,I,D,cooler,servo,heater,door,kp,ki,kd,sim,fault */
-    String f[17];
+    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault */
+    String f[15];
     int n = 0;
-    splitCsv(line, f, 17, n);
-    if (n < 15) {
+    splitCsv(line, f, 15, n);
+    if (n < 14) {
         Serial.println("[ATMEGA] Frame T incompleto");
         return;
     }
@@ -170,14 +170,12 @@ static void handleAtmegaFrame(String line) {
     doc["i"]        = f[5].toFloat();
     doc["d"]        = f[6].toFloat();
     doc["cooler"]   = f[7].toInt();
-    doc["servo"]    = f[8].toInt();
-    doc["heater"]   = f[9].toInt();
-    doc["door"]     = f[10].toInt();
-    doc["kp"]       = f[11].toFloat();
-    doc["ki"]       = f[12].toFloat();
-    doc["kd"]       = f[13].toFloat();
-    doc["sim"]      = f[14].toInt();
-    doc["fault"]    = (n >= 16) ? f[15].toInt() : 0; /* 0 OK, 1 falha LM35, 2 sobretemperatura */
+    doc["door"]     = f[8].toInt();
+    doc["kp"]       = f[9].toFloat();
+    doc["ki"]       = f[10].toFloat();
+    doc["kd"]       = f[11].toFloat();
+    doc["sim"]      = f[12].toInt();
+    doc["fault"]    = f[13].toInt(); /* 0 OK, 1 falha LM35, 2 sobretemperatura */
     doc["rssi"]     = (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0;
     doc["uptime_s"] = millis() / 1000UL;
 
@@ -238,11 +236,6 @@ static void onMqttMessage(char *topic, byte *payload, unsigned int length) {
         }
     }
 
-    if (doc["heater"].is<int>()) {
-        char cmd[32];
-        snprintf(cmd, sizeof(cmd), "SET,HEAT,%d", doc["heater"].as<int>());
-        sendToAtmega(String(cmd));
-    }
     if (doc["sim"].is<int>() || doc["sim"].is<bool>()) {
         int v = doc["sim"].as<int>() ? 1 : 0;
         sendToAtmega(String("SET,SIM,") + String(v));

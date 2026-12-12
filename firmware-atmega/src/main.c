@@ -25,7 +25,6 @@ static plant_sim_t  g_sim;
 static safety_state_t g_safety;
 
 static float   g_temp_c       = 25.0f;
-static uint8_t g_heater_cmd   = DEFAULT_HEATER_PCT;
 static bool    g_sim_mode     = (DEFAULT_SIM_MODE != 0U);
 static bool    g_sim_door     = false;
 static bool    g_door_open    = false;
@@ -38,7 +37,6 @@ static void save_current_config(void) {
     cfg.ki         = g_pid.ki;
     cfg.kd         = g_pid.kd;
     cfg.setpoint   = g_pid.setpoint;
-    cfg.heater_pct = g_heater_cmd;
     eeprom_cfg_save(&cfg);
     g_saved_banner = 8U; /* ~1.6 s no LCD (8 * 200 ms) */
 }
@@ -49,8 +47,6 @@ static void send_telemetry_frame(void) {
                            g_temp_c,
                            &g_pid,
                            actuators_get_cooler_pct(),
-                           actuators_get_servo_deg(),
-                           actuators_get_heater_pct(),
                            g_door_open,
                            g_sim_mode,
                            (uint8_t)g_safety.fault);
@@ -66,7 +62,7 @@ static void task_inputs(void) {
     bool   lpress  = encoder_take_long_press();
 
     if (steps != 0 || press || lpress) {
-        menu_handle_input(&g_menu, steps, press, lpress, &g_pid, &g_heater_cmd, &g_sim_mode);
+        menu_handle_input(&g_menu, steps, press, lpress, &g_pid, &g_sim_mode);
         if (g_menu.save_requested) {
             g_menu.save_requested = false;
             save_current_config();
@@ -81,17 +77,15 @@ static void task_control(void) {
 
     if (g_sim_mode) {
         g_temp_c = plant_sim_step(&g_sim,
-                                  actuators_get_heater_pct(),
                                   actuators_get_cooler_pct(),
-                                  actuators_get_servo_deg(),
                                   g_door_open,
                                   PID_DT_SEC);
     } else {
         g_temp_c = adc_read_lm35_c();
     }
 
-    /* Segurança térmica: sensor fora da faixa ou sobretemperatura desligam a lâmpada
-     * e forçam ventilação máxima; porta aberta desliga a lâmpada e abre o damper. */
+    /* Segurança térmica: a lâmpada não é controlável, então sensor fora da faixa ou
+     * sobretemperatura forçam o cooler a 100%. A porta só é monitorada e reportada. */
     safety_fault_t fault = safety_update(&g_safety, g_temp_c);
     float out_pct = 0.0f;
     if (fault == SAFETY_OK) {
@@ -101,10 +95,7 @@ static void task_control(void) {
         pid_reset(&g_pid);
     }
 
-    safety_outputs_t o = safety_resolve(fault, g_door_open, g_heater_cmd, out_pct);
-    actuators_set_heater_pct(o.heater_pct);
-    actuators_set_cooler_pct(o.cooler_pct);
-    actuators_set_servo_deg(o.servo_deg);
+    actuators_set_cooler_pct(safety_cooler_cmd(fault, out_pct));
 }
 
 /* Tarefa 200 ms (5 Hz): atualização do LCD 16x2 (com cache anti-flicker) */
@@ -121,8 +112,6 @@ static void task_lcd(void) {
     menu_telemetry_t tel;
     tel.temp_c     = g_temp_c;
     tel.cooler_pct = actuators_get_cooler_pct();
-    tel.servo_deg  = actuators_get_servo_deg();
-    tel.heater_pct = actuators_get_heater_pct();
     tel.door_open  = g_door_open;
     tel.sim_mode   = g_sim_mode;
     tel.fault      = (uint8_t)g_safety.fault;
@@ -193,17 +182,6 @@ static void process_uart_commands(void) {
                 g_send_now = true;
                 break;
 
-            case PROTO_CMD_SET_HEATER: {
-                float h = cmd.val1;
-                if (h < 0.0f) h = 0.0f;
-                if (h > 100.0f) h = 100.0f;
-                g_heater_cmd = (uint8_t)(h + 0.5f);
-                proto_format_ack(tx_resp, (uint8_t)sizeof(tx_resp), "HEAT");
-                uart_puts(tx_resp);
-                g_send_now = true;
-                break;
-            }
-
             case PROTO_CMD_SET_SIM:
                 g_sim_mode = (cmd.val1 >= 0.5f);
                 if (g_sim_mode) {
@@ -270,10 +248,8 @@ int main(void) {
     persisted_cfg_t cfg;
     if (eeprom_cfg_load(&cfg)) {
         pid_init(&g_pid, cfg.kp, cfg.ki, cfg.kd, cfg.setpoint);
-        g_heater_cmd = (cfg.heater_pct <= 100U) ? cfg.heater_pct : DEFAULT_HEATER_PCT;
     } else {
         pid_init(&g_pid, DEFAULT_KP, DEFAULT_KI, DEFAULT_KD, DEFAULT_SP_C);
-        g_heater_cmd = DEFAULT_HEATER_PCT;
     }
     /* Modo de boot vem só do build (make SIM=0/1), nunca da EEPROM */
     g_sim_mode = (DEFAULT_SIM_MODE != 0U);

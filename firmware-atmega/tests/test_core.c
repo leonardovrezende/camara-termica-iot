@@ -55,17 +55,32 @@ static void test_closed_loop_plant_convergence(void) {
     pid_init(&pid, DEFAULT_KP, DEFAULT_KI, DEFAULT_KD, 32.0f);
     plant_sim_init(&plant, 25.0f);
 
-    /* Simula 120 segundos com carga térmica 60% e malha fechada a 10 Hz */
+    /* Simula 120 segundos com a lâmpada sempre ligada e malha fechada a 10 Hz */
     for (int i = 0; i < 1200; i++) {
         float out = pid_compute(&pid, plant.temp_c, PID_DT_SEC);
         uint8_t cooler = (uint8_t)(out + 0.5f);
-        uint8_t servo  = (uint8_t)(SERVO_CLOSED_DEG + ((SERVO_OPEN_DEG - SERVO_CLOSED_DEG) * out) / 100.0f);
-        plant_sim_step(&plant, 60U, cooler, servo, false, PID_DT_SEC);
+        plant_sim_step(&plant, cooler, false, PID_DT_SEC);
     }
 
     /* Deve convergir para o setpoint (32.0 C) com erro < 0.5 C */
     assert(nearf(plant.temp_c, 32.0f, 0.5f));
     assert(nearf(pid.last_error, 0.0f, 0.5f));
+}
+
+/* A lâmpada fica sempre ligada: sem cooler a câmara esquenta bem acima do
+ * ambiente e com cooler a 100% chega perto dele (faixa útil de setpoint). */
+static void test_plant_lamp_always_on(void) {
+    plant_sim_t plant;
+    plant_sim_init(&plant, 25.0f);
+    for (int i = 0; i < 6000; i++) plant_sim_step(&plant, 0U, false, PID_DT_SEC);
+    float hot = plant.temp_c;
+    assert(hot > 40.0f && hot < 60.0f);
+    for (int i = 0; i < 6000; i++) plant_sim_step(&plant, 100U, false, PID_DT_SEC);
+    assert(plant.temp_c < 30.0f);
+    /* Porta aberta aumenta a perda para o ambiente */
+    plant_sim_init(&plant, 25.0f);
+    for (int i = 0; i < 6000; i++) plant_sim_step(&plant, 0U, true, PID_DT_SEC);
+    assert(plant.temp_c < hot);
 }
 
 static void test_protocol_checksum_and_parser(void) {
@@ -97,7 +112,7 @@ static void test_protocol_checksum_and_parser(void) {
     pid_init(&pid, 12.0f, 0.8f, 4.0f, 30.0f);
     pid_compute(&pid, 32.5f, 0.1f);
     char tel[112];
-    proto_format_telemetry(tel, (uint8_t)sizeof(tel), 32.5f, &pid, 45U, 82U, 60U, false, true, SAFETY_OK);
+    proto_format_telemetry(tel, (uint8_t)sizeof(tel), 32.5f, &pid, 45U, false, true, SAFETY_OK);
     assert(strncmp(tel, "T,32.50,30.00,2.50,", 19) == 0);
     assert(proto_verify_and_strip(tel));
 
@@ -105,48 +120,54 @@ static void test_protocol_checksum_and_parser(void) {
     pid.last_error = -0.001f;
     pid.term_p     = -0.002f;
     pid.term_d     = -0.004f;
-    proto_format_telemetry(tel, (uint8_t)sizeof(tel), 30.0f, &pid, 0U, 15U, 60U, false, true, SAFETY_OK);
+    proto_format_telemetry(tel, (uint8_t)sizeof(tel), 30.0f, &pid, 0U, false, true, SAFETY_OK);
     assert(strstr(tel, "-0.00") == NULL);
 
-    /* Telemetria carrega o código de falha de segurança como 16º campo */
-    proto_format_telemetry(tel, (uint8_t)sizeof(tel), 80.0f, &pid, 100U, 165U, 0U, false, false,
+    /* Telemetria: T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault (14 campos) */
+    proto_format_telemetry(tel, (uint8_t)sizeof(tel), 80.0f, &pid, 100U, false, false,
                            SAFETY_OVERTEMP);
     assert(proto_verify_and_strip(tel));
     int fields = 1;
     for (const char *c = tel; *c; c++) {
         if (*c == ',') fields++;
     }
-    assert(fields == 16);
+    assert(fields == 14);
+    assert(strstr(tel, ",100,0,") != NULL); /* cooler, door */
+
+    /* Lâmpada não é controlada pelo sistema: comando de carga térmica não existe mais */
+    assert(!proto_parse_command("SET,HEAT,50", &cmd));
     assert(tel[strlen(tel) - 1U] == '2');
 }
 
 static void test_menu_navigation_and_editing(void) {
     pid_ctrl_t pid;
     menu_state_t m;
-    uint8_t heater = 60U;
     bool sim = false;
 
     pid_init(&pid, 10.0f, 0.5f, 2.0f, 30.0f);
     menu_init(&m);
 
+    /* Não existe mais tela de carga térmica: depois de Kd vem o modo SIM */
+    assert(MENU_SCREEN_EDIT_SIM == MENU_SCREEN_EDIT_KD + 1);
+
     /* Gira 2 passos -> vai para EDIT_SP */
-    menu_handle_input(&m, 2, false, false, &pid, &heater, &sim);
+    menu_handle_input(&m, 2, false, false, &pid, &sim);
     assert(m.screen == MENU_SCREEN_EDIT_SP);
     assert(!m.editing);
 
     /* Click curto -> entra em edição; gira +3 -> +1.5 C */
-    menu_handle_input(&m, 0, true, false, &pid, &heater, &sim);
+    menu_handle_input(&m, 0, true, false, &pid, &sim);
     assert(m.editing);
-    menu_handle_input(&m, 3, false, false, &pid, &heater, &sim);
+    menu_handle_input(&m, 3, false, false, &pid, &sim);
     assert(nearf(pid.setpoint, 31.5f, 0.001f));
 
     /* Long press -> solicita gravação na EEPROM */
-    menu_handle_input(&m, 0, false, true, &pid, &heater, &sim);
+    menu_handle_input(&m, 0, false, true, &pid, &sim);
     assert(!m.editing);
     assert(m.save_requested);
 
     /* Linhas LCD sempre têm exatamente 16 caracteres */
-    menu_telemetry_t tel = {32.4f, 45U, 80U, 60U, false, true, SAFETY_OK};
+    menu_telemetry_t tel = {32.4f, 45U, false, true, SAFETY_OK};
     char l0[17], l1[17];
     m.screen = MENU_SCREEN_STATUS;
     menu_format_lines(&m, &pid, &tel, l0, l1);
@@ -209,26 +230,15 @@ static void test_safety_overtemp_hysteresis(void) {
     assert(safety_update(&s, SAFETY_OVERTEMP_CLEAR_C - 0.5f) == SAFETY_OK);
 }
 
-static void test_safety_resolve_outputs(void) {
-    /* Normal: repassa carga pedida e PID */
-    safety_outputs_t o = safety_resolve(SAFETY_OK, false, 60U, 40.0f);
-    assert(o.heater_pct == 60U);
-    assert(nearf(o.cooler_pct, 40.0f, 0.001f));
-    assert(o.servo_deg == (uint8_t)(SERVO_CLOSED_DEG + (SERVO_OPEN_DEG - SERVO_CLOSED_DEG) * 0.4f + 0.5f));
+static void test_safety_cooler_command(void) {
+    /* Normal: repassa a saída do PID limitada a 0..100% */
+    assert(nearf(safety_cooler_cmd(SAFETY_OK, 40.0f), 40.0f, 0.001f));
+    assert(nearf(safety_cooler_cmd(SAFETY_OK, 140.0f), 100.0f, 0.001f));
+    assert(nearf(safety_cooler_cmd(SAFETY_OK, -5.0f), 0.0f, 0.001f));
 
-    /* Porta aberta: lâmpada desligada e damper aberto (invariante do AGENTS.md) */
-    o = safety_resolve(SAFETY_OK, true, 60U, 40.0f);
-    assert(o.heater_pct == 0U);
-    assert(o.servo_deg == SERVO_OPEN_DEG);
-
-    /* Qualquer falha: lâmpada desligada, cooler 100% e damper aberto */
-    o = safety_resolve(SAFETY_SENSOR_FAULT, false, 100U, 0.0f);
-    assert(o.heater_pct == 0U);
-    assert(nearf(o.cooler_pct, 100.0f, 0.001f));
-    assert(o.servo_deg == SERVO_OPEN_DEG);
-    o = safety_resolve(SAFETY_OVERTEMP, false, 100U, 0.0f);
-    assert(o.heater_pct == 0U);
-    assert(nearf(o.cooler_pct, 100.0f, 0.001f));
+    /* Qualquer falha: a lâmpada não é controlável, então o cooler vai a 100% */
+    assert(nearf(safety_cooler_cmd(SAFETY_SENSOR_FAULT, 0.0f), 100.0f, 0.001f));
+    assert(nearf(safety_cooler_cmd(SAFETY_OVERTEMP, 0.0f), 100.0f, 0.001f));
 }
 
 int main(void) {
@@ -239,7 +249,8 @@ int main(void) {
     test_menu_navigation_and_editing();
     test_safety_sensor_fault();
     test_safety_overtemp_hysteresis();
-    test_safety_resolve_outputs();
-    printf("ALL TESTS PASSED (8/8)\n");
+    test_safety_cooler_command();
+    test_plant_lamp_always_on();
+    printf("ALL TESTS PASSED (9/9)\n");
     return 0;
 }

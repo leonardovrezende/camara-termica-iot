@@ -77,7 +77,6 @@ void menu_handle_input(menu_state_t *m,
                        bool short_press,
                        bool long_press,
                        pid_ctrl_t *pid,
-                       uint8_t *heater_pct,
                        bool *sim_mode) {
     if (long_press) {
         m->editing        = false;
@@ -122,13 +121,6 @@ void menu_handle_input(menu_state_t *m,
         case MENU_SCREEN_EDIT_KD:
             pid_set_gains(pid, pid->kp, pid->ki, pid->kd + (float)enc_steps * 0.25f);
             break;
-        case MENU_SCREEN_EDIT_HEATER: {
-            int16_t h = (int16_t)(*heater_pct) + (int16_t)enc_steps * 5;
-            if (h < 0) h = 0;
-            if (h > 100) h = 100;
-            *heater_pct = (uint8_t)h;
-            break;
-        }
         case MENU_SCREEN_EDIT_SIM:
             if (enc_steps != 0) {
                 *sim_mode = !(*sim_mode);
@@ -211,13 +203,6 @@ void menu_format_lines(const menu_state_t *m,
             put_str(line0, 0, m->editing ? ">EDIT GANHO Kd  " : " GANHO Kd       ");
             p1 = put_str(line1, p1, "Kd: ");
             p1 = put_fixed(line1, p1, pid->kd, 2, false);
-            break;
-
-        case MENU_SCREEN_EDIT_HEATER:
-            put_str(line0, 0, m->editing ? ">EDIT CARGA TERM" : " CARGA TERMICA  ");
-            p1 = put_str(line1, p1, "Heat: ");
-            p1 = put_int(line1, p1, tel->heater_pct);
-            p1 = put_str(line1, p1, "%");
             break;
 
         case MENU_SCREEN_EDIT_SIM:
