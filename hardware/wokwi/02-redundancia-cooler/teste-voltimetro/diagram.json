@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "author": "Camara Termica IoT - Etapa 02: teste dos fios do cooler com o voltimetro do Uno (A3)",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-arduino-uno",
+      "id": "uno",
+      "top": 260,
+      "left": 250,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-breadboard-half",
+      "id": "bb1",
+      "top": -60,
+      "left": 240,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_top",
+      "top": 10,
+      "left": 520,
+      "attrs": {
+        "value": "100000"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_bot",
+      "top": 30,
+      "left": 560,
+      "attrs": {
+        "value": "100000"
+      }
+    },
+    {
+      "type": "wokwi-potentiometer",
+      "id": "pot_fio",
+      "top": -200,
+      "left": 500,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-text",
+      "id": "t_pot",
+      "top": -250,
+      "left": 600,
+      "attrs": {
+        "text": "O potenciometro faz o papel do fio do cooler\n(0 a 5 V). Na bancada, a coluna 16 (f) recebe o\nfio AZUL e depois o AMARELO do cooler, com o\nvermelho nos +12 V (CH2) e o preto no GND."
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "t_fw",
+      "top": 200,
+      "left": 600,
+      "attrs": {
+        "text": "Firmware: firmware-atmega/build/voltimetro.hex\n(make -C firmware-atmega diag-volt)\nSaida no monitor serial a 38400 bps:\nfio = x,xx V ... OK / DUVIDOSO / PERIGO"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "pot_fio:SIG",
+      "bb1:16b.f",
+      "blue",
+      []
+    ],
+    [
+      "pot_fio:VCC",
+      "uno:5V",
+      "red",
+      []
+    ],
+    [
+      "pot_fio:GND",
+      "bb1:bn.14",
+      "black",
+      []
+    ],
+    [
+      "r_top:1",
+      "bb1:16b.g",
+      "blue",
+      []
+    ],
+    [
+      "r_top:2",
+      "bb1:19b.g",
+      "green",
+      []
+    ],
+    [
+      "r_bot:1",
+      "bb1:19b.h",
+      "green",
+      []
+    ],
+    [
+      "r_bot:2",
+      "bb1:22b.h",
+      "black",
+      []
+    ],
+    [
+      "bb1:22b.j",
+      "bb1:bn.18",
+      "black",
+      []
+    ],
+    [
+      "bb1:19b.j",
+      "uno:A3",
+      "green",
+      []
+    ],
+    [
+      "bb1:tn.1",
+      "bb1:bn.1",
+      "black",
+      []
+    ],
+    [
+      "uno:GND.2",
+      "bb1:bn.3",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}

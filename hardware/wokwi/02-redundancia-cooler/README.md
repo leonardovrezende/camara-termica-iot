@@ -143,19 +143,19 @@ Reconecte o fio. Depois, solte os dois `Vout`: a segurança acusa `FALHA LM35` e
    ```
    make -C firmware-atmega flash-diag PORT=/dev/ttyACM1
    ```
-3. Monte um divisor na metade de cima, nas colunas livres:
-   - um 100 kΩ da coluna 25 à 28 (linha `b`);
-   - outro 100 kΩ da coluna 28 à 30 (linha `c`);
-   - a coluna 30 (linha `e`) → trilho `−`;
-   - a coluna 28 (linha `e`) → Uno **`A3`**.
+3. Monte o divisor na metade de **baixo**, conforme o esquemático [`teste-voltimetro/`](teste-voltimetro/README.md) ([montagem.svg](teste-voltimetro/montagem.svg)):
+   - um 100 kΩ da coluna 16 à 19 (linha `g`);
+   - outro 100 kΩ da coluna 19 à 22 (linha `h`);
+   - a coluna 22 (linha `j`) → trilho `−` de baixo;
+   - a coluna 19 (linha `j`) → Uno **`A3`**.
 
-   Se não tiver outros dois de 100 kΩ, use por um momento os dois pull-downs dos LM35.
+   Essas colunas continuam livres na montagem completa, então os LM35 e o divisor da UART podem ficar onde estão. Se não tiver outros dois de 100 kΩ, use por um momento os dois pull-downs dos LM35.
 4. Abra a leitura, com a ponte e o Arduino IDE fechados:
    ```
    arduino-cli monitor -p /dev/ttyACM1 -c baudrate=38400
    ```
-   Com a coluna 25 solta, deve aparecer `fio = 0,00 V ... OK`.
-5. Encoste o fio a medir na coluna 25, um de cada vez: primeiro o **azul**, depois o **amarelo**.
+   Com a coluna 16 solta, deve aparecer `fio = 0,00 V ... OK`.
+5. Encoste o fio a medir na coluna 16 (linha `f`), um de cada vez: primeiro o **azul**, depois o **amarelo**.
    - `OK` (≤ 5,5 V): pode ligar ao Uno. Espera-se cerca de 3,3 a 5 V no azul, e de 0 V a poucos volts no amarelo.
    - `DUVIDOSO` ou `PERIGO`: **não ligue** e me avise.
 
