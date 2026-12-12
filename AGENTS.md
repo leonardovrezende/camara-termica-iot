@@ -30,6 +30,7 @@ Controlador PID em C bare metal no ATmega328P integrado a um ESP32 (MQTT) e dash
 
 ## Armadilhas
 - **Toolchain fora do PATH nesta máquina:** `export PATH="$HOME/.local/opt/avr/usr/bin:$HOME/.local/opt/arduino-cli:$HOME/.arduino15/packages/arduino/tools/avrdude/8.0.0-arduino1/bin:$PATH"` (inclui `simavr`/`libsimavr` para rodar o `.elf` emulado).
+- **ESP32 é um NodeMCU ESP-32S v1.1 (38 pinos, nomes no verso):** UART2 = `P16` (RX2) / `P17` (TX2); os pinos `RX`/`TX` são da USB (ligar o Uno neles bloqueia comandos pela USB, como `WIFI,...`). Alimentação pelo pino `5V` (não há `VIN`). Porta USB: CP2102 em `/dev/ttyUSB0`.
 - **Divisor resistivo na UART:** `D1` (TX do Uno, 5 V) precisa passar por `1 kΩ` / `2 kΩ` antes de entrar no `GPIO16` (RX2 do ESP32, 3,3 V). Nunca ligar direto.
 - **Upload USB no Uno na maquete:** desconectar o fio de `D0` (RX) vindo do ESP32 durante o `avrdude`, pois `D0/D1` são compartilhados com o conversor USB-Serial do Uno.
 - **Alimentação:** Uno (`5V`), ESP32 (`VIN`) e LM35 vêm do canal de lógica da fonte em `5,00 V` (limite ~1 A) pela protoboard; ajustar e medir antes de conectar as placas.

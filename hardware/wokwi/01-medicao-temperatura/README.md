@@ -17,14 +17,26 @@ Arquivos:
 | Canal da fonte DC | Ajuste | Alimenta |
 |---|---|---|
 | **CH1** | 30,7 V (~0,23 A medidos, ~7 W) | Só a lâmpada halógena de 60 W, sempre ligada. **Sem GND comum** com as placas |
-| **CH2** | **5,00 V**, limite de corrente **~1 A** | Trilhos `+`/`−` de baixo da protoboard → Uno (pino `5V`), ESP32 (pino `VIN`) e LM35 |
+| **CH2** | **5,00 V**, limite de corrente **~1 A** | Trilhos `+`/`−` de baixo da protoboard → Uno (pino `5V`), ESP32 (pino `5V`) e LM35 |
 
 - Ajuste e meça o CH2 com o multímetro **antes** de ligar os fios nas placas. O pino `5V` do Uno não passa pelo regulador da placa: acima de 5,5 V o ATmega pode queimar.
 - **Cada placa recebe energia por um só caminho: a USB ou o CH2, nunca os dois ao mesmo tempo.** No Uno, o pino `5V` fica em paralelo com a USB. A Espressif também orienta alimentar o DevKit por uma única fonte. Então:
   - **Para gravar o Uno:** desconecte o fio `5V` do Uno e o fio `D0`, e mantenha o `GND`.
-  - **Para usar o monitor serial do ESP32:** desconecte o fio `VIN` do ESP32 e mantenha o `GND`, que precisa continuar comum para a UART funcionar.
+  - **Para usar o monitor serial do ESP32:** desconecte o fio `5V` do ESP32 e mantenha o `GND`, que precisa continuar comum para a UART funcionar.
   - **Operação final:** as duas placas ficam no CH2, sem USB, e a telemetria é acompanhada pelo dashboard.
 - Consumo esperado no CH2: ~50 mA do Uno e até ~250–300 mA do ESP32 com o Wi-Fi transmitindo. O limite de 1 A deixa folga.
+
+## Placa ESP32 usada: NodeMCU ESP-32S v1.1 (38 pinos)
+
+Os nomes dos pinos ficam impressos **no verso** da placa. O `montagem.svg` desenha a placa vista por baixo, como no verso.
+
+| Lado (vista por baixo, USB embaixo) | Pinos, de cima para baixo |
+|---|---|
+| Esquerda | `GND` `P23` `P22` `TX` `RX` `P21` `GND` `P19` `P18` `P5` **`P17`** **`P16`** `P4` `P0` `P2` `P15` `SD1` `SD0` `CLK` |
+| Direita | `3V3` `EN` `SVP` `SVN` `P34` `P35` `P32` `P33` `P25` `P26` `P27` `P14` `P12` **`GND`** `P13` `SD2` `SD3` `CMD` **`5V`** |
+
+- **UART com o Uno: `P16` (RX2) e `P17` (TX2).** Os pinos marcados `TX`/`RX` são da UART0, ligada à USB da placa. Se o Uno estiver ligado neles, o ESP32 para de receber comandos pela USB (por exemplo, o `WIFI,...`).
+- **Alimentação: pino `5V`.** Esta placa não tem pino `VIN`. Nunca ligue 5 V no `3V3`.
 
 ## Ligações na protoboard
 
@@ -45,20 +57,20 @@ Use a metade de cima (linhas `a`–`e`), com os trilhos de baixo (`+` = 5,00 V, 
 | 10 | e | Jumper → trilho `−` |
 | 14 | c | Resistor 1 kΩ (perna 1) |
 | 14 | e | Fio → Uno `D1` (TX) |
-| 18 | a | Fio → ESP32 `RX2` (GPIO16) |
+| 18 | a | Fio → ESP32 **`P16`** (RX2) |
 | 18 | c | Resistor 1 kΩ (perna 2) |
 | 18 | d | Resistor 2 kΩ (perna 1) |
 | 22 | d | Resistor 2 kΩ (perna 2) |
 | 22 | e | Jumper → trilho `−` |
-| 25 | a | Fio ← ESP32 `TX2` (GPIO17) |
+| 25 | a | Fio ← ESP32 **`P17`** (TX2) |
 | 25 | e | Fio → Uno `D0` (RX). **Desconectar ao gravar o Uno** |
-| trilho `+` | | CH2 `+`, Uno `5V`, ESP32 `VIN` |
+| trilho `+` | | CH2 `+`, Uno `5V`, ESP32 `5V` |
 | trilho `−` | | CH2 `−`, Uno `GND`, ESP32 `GND` |
 
 Funções das peças:
 - **100 kΩ (pull-down em `A0`):** com o fio do `Vout` solto, `A0` vai a 0 V e o firmware acusa `FALHA LM35`. Sem ele, o pino flutua e pode exibir uma temperatura plausível e falsa.
 - **100 nF (código `104`):** desacopla a alimentação do LM35. Se o sensor ficar dentro da caixa, ligado por fios longos, solde o capacitor nos próprios pinos do sensor.
-- **1 kΩ / 2 kΩ:** baixam o TX de 5 V do Uno para ≈ 3,3 V no RX2 do ESP32.
+- **1 kΩ / 2 kΩ:** baixam o TX de 5 V do Uno para ≈ 3,3 V no `P16` (RX2) do ESP32.
 
 ## Teste físico passo a passo
 
@@ -66,7 +78,7 @@ Funções das peças:
 2. Grave o Uno em modo real, com a USB ligada e os fios `5V` e `D0` do Uno desconectados:
    `make -C firmware-atmega SIM=0 flash PORT=/dev/ttyACM0`
 3. Desconecte a USB do Uno e religue os fios `5V` e `D0`.
-4. Para acompanhar pelo ESP32: desconecte o fio `VIN` do ESP32, conecte a USB dele e abra
+4. Para acompanhar pelo ESP32: desconecte o fio `5V` do ESP32, conecte a USB dele e abra
    `arduino-cli monitor -p /dev/ttyACM1 -c baudrate=115200`.
    Ligue o CH2. Envie `STATUS`: o campo `Frames RX` deve crescer cerca de 2 por segundo, e `SET,SP,28` deve gerar `[ATMEGA] ACK,SP`.
 5. Abra o dashboard (`docs/index.html` ou o link do GitHub Pages) e confira a temperatura e o selo "Segurança: OK".
@@ -83,7 +95,7 @@ Alternativa sem fios de UART entre as placas: deixe só o LM35 no Uno, as duas p
 
 Limitações do Wokwi:
 - O Wokwi **não tem peça de capacitor**. O 100 nF aparece só como nota de texto no diagrama; a posição real está no `montagem.svg` e na tabela acima.
-- **O wokwi.com simula apenas a primeira placa** da lista de peças. O Uno vem primeiro e roda o firmware; o ESP32 aparece só como referência de montagem.
+- **O wokwi.com simula apenas a primeira placa** da lista de peças. O Uno vem primeiro e roda o firmware; o ESP32 aparece só como referência de montagem. O Wokwi não tem o NodeMCU ESP-32S; o diagrama usa o `board-esp32-devkit-c-v4`, que tem a mesma pinagem de 38 pinos (`16`, `17`, `5V`).
 - O Wokwi não tem fonte de bancada: o CH2 aparece como nota ao lado dos trilhos.
 - **O LM35 só aparece se os dois arquivos do custom chip estiverem no projeto**, com estes nomes exatos.
 

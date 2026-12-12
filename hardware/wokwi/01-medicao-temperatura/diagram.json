@@ -18,9 +18,9 @@
       "attrs": {}
     },
     {
-      "type": "wokwi-esp32-devkit-v1",
+      "type": "board-esp32-devkit-c-v4",
       "id": "esp",
-      "top": -40,
+      "top": -60,
       "left": 700,
       "attrs": {}
     },
@@ -81,10 +81,10 @@
     {
       "type": "wokwi-text",
       "id": "t_uart",
-      "top": 120,
+      "top": 200,
       "left": 700,
       "attrs": {
-        "text": "Desconectar ESP32 TX2 -> D0\nao gravar o Uno pela USB"
+        "text": "ESP32 NodeMCU ESP-32S (38 pinos) ~ DevKitC v4:\nUno D1 -> divisor -> P16 (RX2)\nP17 (TX2) -> Uno D0\nNAO usar os pinos RX/TX (sao da USB)\nAlimentacao no pino 5V\nDesconectar P17 -> D0 ao gravar o Uno"
       }
     }
   ],
@@ -163,7 +163,7 @@
     ],
     [
       "bb1:18t.a",
-      "esp:RX2",
+      "esp:16",
       "green",
       []
     ],
@@ -186,7 +186,7 @@
       []
     ],
     [
-      "esp:TX2",
+      "esp:17",
       "bb1:25t.a",
       "blue",
       []
@@ -210,13 +210,13 @@
       []
     ],
     [
-      "esp:VIN",
+      "esp:5V",
       "bb1:bp.24",
       "red",
       []
     ],
     [
-      "esp:GND.2",
+      "esp:GND.1",
       "bb1:bn.24",
       "black",
       []

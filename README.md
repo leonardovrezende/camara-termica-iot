@@ -34,8 +34,8 @@
 ### ATmega328P (Arduino Uno)
 | Pino Uno | AVR | Função | Observação elétrica |
 |---|---|---|---|
-| **D0** | `PD0` | UART RX | ← ESP32 `GPIO17` (TX2). Desconectar durante upload USB do Uno |
-| **D1** | `PD1` | UART TX | → **Divisor 1 kΩ / 2 kΩ** → ESP32 `GPIO16` (RX2) |
+| **D0** | `PD0` | UART RX | ← ESP32 `P17`/GPIO17 (TX2). Desconectar durante upload USB do Uno |
+| **D1** | `PD1` | UART TX | → **Divisor 1 kΩ / 2 kΩ** → ESP32 `P16`/GPIO16 (RX2) |
 | **D2** | `PD2` | Encoder CLK (`INT0`) | `INPUT_PULLUP`, quadratura por interrupção |
 | **D3** | `PD3` | Encoder DT (`INT1`) | `INPUT_PULLUP`, quadratura por interrupção |
 | **D4** | `PD4` | Encoder SW (botão) | `INPUT_PULLUP` (clique curto = edita/avança; segurar 0,8 s = salva EEPROM) |
@@ -52,12 +52,14 @@
 | **A1** | `PC1` | Fim de curso KW4-3Z-3 | `INPUT_PULLUP`; ligar **COM → GND** e **NC → A1** (porta aberta = LOW) |
 | **A4/A5** | `PC4/PC5` | Livres (I2C) | Reservados caso se adote mochila I2C no LCD |
 
-### ESP32 (ESP32-WROOM-32)
+### ESP32 (NodeMCU ESP-32S v1.1, 38 pinos; nomes impressos no verso)
 | Pino ESP32 | Função |
 |---|---|
-| `GPIO16` (RX2) | Recebe TX do Uno **após divisor 1 kΩ / 2 kΩ (3,3 V)** |
-| `GPIO17` (TX2) | Envia direto para `D0` (RX) do Uno |
-| `GPIO2` | LED de status (pisca rápido = conectando; lento = MQTT OK; fixo = telemetria ativa) |
+| `P16` (GPIO16, RX2) | Recebe TX do Uno **após divisor 1 kΩ / 2 kΩ (3,3 V)** |
+| `P17` (GPIO17, TX2) | Envia direto para `D0` (RX) do Uno |
+| `TX` / `RX` | UART0 da USB: **não ligar ao Uno** |
+| `5V` | Alimentação 5,00 V (CH2). A placa não tem pino `VIN` |
+| `P2` (GPIO2) | LED azul de status (pisca rápido = conectando; lento = MQTT OK; fixo = telemetria ativa) |
 | `GND` | GND comum com Arduino Uno e fonte 12 V / 5 V |
 
 ---
@@ -67,7 +69,7 @@
 1. **Fonte DC de bancada, canais independentes:**
    - **Canal da lâmpada:** a lâmpada halógena de 60 W fica sempre ligada e fora do controle do ATmega. Na bancada, com 30,7 V, ela puxou cerca de 0,23 A (~7 W). Esse canal **não** precisa de GND comum com as placas.
    - **Canal da lógica (5,0 V):** ajuste a tensão para **5,00 V** e o limite de corrente para **~1 A** com o canal desligado das placas, e só então conecte. Esse canal alimenta o Uno (pino `5V`), o ESP32 (pino `VIN`/`5V`) e o LM35 pelos barramentos da protoboard. Detalhes e ressalvas sobre USB em `hardware/wokwi/01-medicao-temperatura/README.md`.
-2. **Divisor resistivo na UART (obrigatório):** `D1 (TX Uno)` → `1 kΩ` → nó (`GPIO16 RX2 ESP32`) → `2 kΩ` → `GND`. Nunca ligue 5 V direto no GPIO do ESP32.
+2. **Divisor resistivo na UART (obrigatório):** `D1 (TX Uno)` → `1 kΩ` → nó (`P16`/RX2 do ESP32) → `2 kΩ` → `GND`. Nunca ligue 5 V direto no GPIO do ESP32.
 3. **Cooler 12 V + TIP122 + 1N4007** (etapa futura):
    - Pinagem frontal do TIP122: **1 = Base**, **2 = Coletor**, **3 = Emissor**.
    - `D11` → `1 kΩ` → Base (1); Emissor (3) → `GND`; Coletor (2) → negativo do cooler; positivo do cooler → `+12 V`.

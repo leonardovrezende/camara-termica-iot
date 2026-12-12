@@ -6,7 +6,7 @@
 
 import pathlib
 
-W, H = 1300, 880
+W, H = 1300, 920
 out = []
 
 
@@ -44,7 +44,7 @@ add(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="
 add(f'<rect width="{W}" height="{H}" fill="#ffffff"/>')
 text(20, 30, "Etapa 01: medição de temperatura (Uno + ESP32 + LM35)", 20, weight="bold")
 text(20, 52, "Vista de montagem. Cores: vermelho = +5,00 V · preto = GND · laranja = sinal do LM35 · "
-     "verde = Uno TX → ESP32 · azul = ESP32 TX → Uno", 12.5, color="#4b5563")
+     "verde = Uno TX → ESP32 P16 · azul = ESP32 P17 → Uno", 12.5, color="#4b5563")
 
 # ---------------- Fonte DC de bancada ----------------
 add('<rect x="20" y="75" width="300" height="150" rx="8" fill="#f3f4f6" stroke="#374151" stroke-width="2"/>')
@@ -173,37 +173,66 @@ wire([hole(C_VO, "e"), (col_x(C_VO), 436), (270, 436), (270, 860), (UNO["A0"][0]
 wire([hole(14, "e"), (col_x(14), 625), (UNO["D1"][0], 625), UNO["D1"]], GREEN)
 wire([hole(25, "e"), (col_x(25), 625), (UNO["D0"][0], 625), UNO["D0"]], BLUE)
 
-# ---------------- ESP32 DevKit ----------------
-EX0, EY0, EX1, EY1 = 1010, 270, 1160, 600
-add(f'<rect x="{EX0}" y="{EY0}" width="{EX1 - EX0}" height="{EY1 - EY0}" rx="8" fill="#1e293b" stroke="#0f172a" stroke-width="2"/>')
-add(f'<rect x="{EX0 + 25}" y="{EY0 + 15}" width="90" height="70" rx="3" fill="#94a3b8"/>')
-text((EX0 + EX1) / 2, EY0 + 56, "ESP32", 15, "middle", "bold", "#0f172a")
-text((EX0 + EX1) / 2, EY0 + 104, "DevKit v1", 12, "middle", color="#cbd5e1")
-text((EX0 + EX1) / 2, EY0 + 220, "VIN ← 5,00 V", 11, "middle", color="#cbd5e1")
-ESP = {"RX2": (EX0, 400), "TX2": (EX0, 424), "GND": (EX0, 552), "VIN": (EX0, 576)}
-for name, (x, y) in ESP.items():
-    add(f'<rect x="{x - 6}" y="{y - 6}" width="12" height="12" fill="#facc15"/>')
-    text(x + 12, y + 4, name + (" (GPIO16)" if name == "RX2" else " (GPIO17)" if name == "TX2" else ""),
-         11, weight="bold", color="#fff")
+# ---------------- ESP32 NodeMCU ESP-32S v1.1 (38 pinos) ----------------
+# Desenhado como na foto de referência: vista POR BAIXO (lado da serigrafia), USB embaixo.
+EX0, EY0, EX1, EY1 = 1040, 250, 1180, 690
+LEFT = ["GND", "P23", "P22", "TX", "RX", "P21", "GND", "P19", "P18", "P5",
+        "P17", "P16", "P4", "P0", "P2", "P15", "SD1", "SD0", "CLK"]
+RIGHT = ["3V3", "EN", "SVP", "SVN", "P34", "P35", "P32", "P33", "P25", "P26",
+         "P27", "P14", "P12", "GND", "P13", "SD2", "SD3", "CMD", "5V"]
 
-wire([hole(18, "a"), (col_x(18), 300), (960, 300), (960, ESP["RX2"][1]), ESP["RX2"]], GREEN)
-wire([hole(25, "a"), (col_x(25), 308), (950, 308), (950, ESP["TX2"][1]), ESP["TX2"]], BLUE)
-wire([rail(29, "+"), (980, RAIL_BOT["+"]), (980, ESP["VIN"][1]), ESP["VIN"]], RED)
-wire([rail(29, "-"), (970, RAIL_BOT["-"]), (970, ESP["GND"][1]), ESP["GND"]], BLACK)
+
+def esp_pin_y(i):
+    return EY0 + 30 + i * 20
+
+
+add(f'<rect x="{EX0}" y="{EY0}" width="{EX1 - EX0}" height="{EY1 - EY0}" rx="8" fill="#f1f5f9" stroke="#0f172a" stroke-width="2"/>')
+add(f'<rect x="{EX0 + 50}" y="{EY0 + 60}" width="40" height="90" rx="4" fill="#cbd5e1"/>')
+text((EX0 + EX1) / 2, EY0 + 175, "NodeMCU", 11, "middle", "bold", "#334155")
+text((EX0 + EX1) / 2, EY0 + 190, "ESP-32S", 11, "middle", "bold", "#334155")
+add(f'<rect x="{EX0 + 50}" y="{EY1 - 22}" width="40" height="22" fill="#94a3b8" stroke="#475569"/>')
+text((EX0 + EX1) / 2, EY1 - 7, "USB", 10, "middle", "bold", "#0f172a")
+text((EX0 + EX1) / 2, EY0 - 24, "ESP32 NodeMCU ESP-32S (38 pinos)", 12.5, "middle", "bold")
+text((EX0 + EX1) / 2, EY0 - 9, "vista por baixo, como na foto", 11, "middle", color="#6b7280")
+
+USED = {"P16": GREEN, "P17": BLUE, "5V": RED}
+for col, names, x in ((0, LEFT, EX0), (1, RIGHT, EX1)):
+    for i, name in enumerate(names):
+        y = esp_pin_y(i)
+        color = USED.get(name, BLACK if (name == "GND" and ((col == 0 and i == 6) or (col == 1 and i == 13))) else None)
+        fill = color if color else "#9ca3af"
+        add(f'<rect x="{x - 5}" y="{y - 5}" width="10" height="10" fill="{fill}"/>')
+        tx, anchor = (x + 10, "start") if col == 0 else (x - 10, "end")
+        weight = "bold" if color else "normal"
+        text(tx, y + 4, name, 10.5 if color else 9.5, anchor, weight, color or "#64748b")
+        if name in ("TX", "RX"):
+            text(tx + 22, y + 4, "← USB, não usar", 9, color="#dc2626")
+
+ESP = {"P16": (EX0, esp_pin_y(11)), "P17": (EX0, esp_pin_y(10)),
+       "GND": (EX1, esp_pin_y(13)), "5V": (EX1, esp_pin_y(18))}
+text(EX0 - 6, esp_pin_y(11) + 16, "RX2", 10, "end", "bold", GREEN)
+text(EX0 - 6, esp_pin_y(10) - 8, "TX2", 10, "end", "bold", BLUE)
+
+wire([hole(18, "a"), (col_x(18), 300), (960, 300), (960, ESP["P16"][1]), ESP["P16"]], GREEN)
+wire([hole(25, "a"), (col_x(25), 292), (975, 292), (975, ESP["P17"][1]), ESP["P17"]], BLUE)
+wire([rail(29, "+"), (1000, RAIL_BOT["+"]), (1000, 705), (1215, 705), (1215, ESP["5V"][1]), ESP["5V"]], RED)
+wire([rail(29, "-"), (990, RAIL_BOT["-"]), (990, 718), (1232, 718), (1232, ESP["GND"][1]), ESP["GND"]], BLACK)
 
 # ---------------- Notas ----------------
 notes = [
     "1. Ajuste o CH2 para 5,00 V / ~1 A e meça ANTES de ligar as placas.",
-    "2. Desconecte o fio azul (ESP32 TX2 → D0) ao gravar o Uno pela USB.",
-    "3. Nunca ligue D1 (5 V) direto no RX2: o divisor entrega ≈ 3,3 V.",
+    "2. Desconecte o fio azul (ESP32 P17 → D0) ao gravar o Uno pela USB.",
+    "3. Nunca ligue D1 (5 V) direto no P16: o divisor entrega ≈ 3,3 V.",
     "4. Pull-down de 100 kΩ: Vout solto → A0 = 0 V → FALHA LM35.",
     "5. 100 nF junto aos pinos do LM35 (+Vs ↔ GND).",
     "6. Lâmpada (CH1) e lógica (CH2) não compartilham GND.",
     "7. Cada placa: USB OU CH2, nunca os dois (GND sempre comum).",
+    "8. ESP32: use P16 (RX2) e P17 (TX2). Os pinos RX/TX são da USB.",
+    "9. ESP32 é alimentado pelo pino 5V (não há pino VIN nesta placa).",
 ]
-text(680, 660, "Notas", 13, weight="bold")
+text(680, 745, "Notas", 13, weight="bold")
 for i, n in enumerate(notes):
-    text(680, 682 + i * 20, n, 12)
+    text(680, 767 + i * 17, n, 12)
 
 add("</svg>")
 dest = pathlib.Path(__file__).with_name("montagem.svg")

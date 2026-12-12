@@ -30,7 +30,7 @@ flowchart LR
 | Componente | Função no sistema | Interface / Alimentação |
 |---|---|---|
 | Arduino Uno (ATmega328P, 16 MHz) | Controlador PID bare metal e interface local | 5,0 V do canal de lógica da fonte DC (pino `5V`) |
-| ESP32-WROOM-32 | Gateway UART para Wi-Fi e MQTT | 5 V no pino VIN / 3,3 V lógico |
+| ESP32 NodeMCU ESP-32S v1.1 (38 pinos) | Gateway UART para Wi-Fi e MQTT | 5 V no pino `5V` / 3,3 V lógico; UART2 em `P16`/`P17` |
 | LM35 | Sensor analógico de temperatura (10 mV/°C) | ADC0 (`A0`), Vref interna 1,1 V |
 | Chave fim de curso KW4-3Z-3 | Detecção de porta aberta | `A1` (`INPUT_PULLUP`), COM no GND e NC em `A1` |
 | Display LCD 1602A (HD44780) | Exibição de temperatura, erro e menu PID | 4 bits em `D5`..`D8`, `D12` (RS), `D13` (E) |
