@@ -35,7 +35,7 @@ SRCS     := src/main.c \
 
 OBJS     := $(patsubst src/%.c,$(BUILD)/%.o,$(SRCS))
 
-.PHONY: all flash size test clean
+.PHONY: all flash size test clean diag-volt flash-diag
 
 all: $(TARGET).hex size
 
@@ -62,6 +62,14 @@ test: | $(BUILD)
 	    tests/test_core.c src/pid.c src/protocol.c src/plant_sim.c src/menu.c src/safety.c src/sensor_fusion.c src/fan_monitor.c \
 	    -o $(BUILD)/test_core -lm
 	./$(BUILD)/test_core
+
+# Voltímetro de bancada no A3 (programa separado; regrave o firmware principal depois)
+diag-volt: | $(BUILD)
+	$(CC) $(CFLAGS) $(LDFLAGS) diag/voltimetro.c src/uart.c -o $(BUILD)/voltimetro.elf
+	$(OBJCOPY) -O ihex -R .eeprom $(BUILD)/voltimetro.elf $(BUILD)/voltimetro.hex
+
+flash-diag: diag-volt
+	$(AVRDUDE) -c arduino -p $(MCU) -P $(PORT) -b $(BAUD) -U flash:w:$(BUILD)/voltimetro.hex:i
 
 clean:
 	rm -rf $(BUILD)

@@ -808,10 +808,10 @@
 <circle cx="1040" cy="280" r="3.6" fill="#111827"/>
 <text x="692" y="334" font-size="10.5" text-anchor="start" font-weight="bold" fill="#16a34a">← nó ≈ 3,3 V</text>
 <text x="20" y="920" font-size="13" text-anchor="start" font-weight="bold" fill="#1f2937">Notas</text>
-<text x="20" y="940" font-size="11.5" text-anchor="start" font-weight="normal" fill="#1f2937">1. ANTES de ligar: CH2 em 12,0 V / ~0,8 A com a saída desligada; meça 12 V no trilho + de CIMA</text>
-<text x="20" y="957" font-size="11.5" text-anchor="start" font-weight="normal" fill="#1f2937">    e 5 V no trilho + de BAIXO. Os dois + nunca se encontram (12 V no 5V queima Uno e LM35s).</text>
+<text x="20" y="940" font-size="11.5" text-anchor="start" font-weight="normal" fill="#1f2937">1. ANTES de ligar: CH2 em 12,0 V / ~0,8 A no visor, com a saída desligada. 12 V só no trilho +</text>
+<text x="20" y="957" font-size="11.5" text-anchor="start" font-weight="normal" fill="#1f2937">    de CIMA, 5 V no de BAIXO. Os dois + nunca se encontram (12 V no 5V queima Uno e LM35s).</text>
 <text x="20" y="974" font-size="11.5" text-anchor="start" font-weight="normal" fill="#1f2937">2. Cooler sem o Uno: ligue só vermelho (12 V) e preto (GND). Ele deve girar no máximo.</text>
-<text x="20" y="991" font-size="11.5" text-anchor="start" font-weight="normal" fill="#1f2937">    Meça azul e amarelo contra o GND: ≤ 5,3 V. Só então ligue-os à protoboard.</text>
+<text x="20" y="991" font-size="11.5" text-anchor="start" font-weight="normal" fill="#1f2937">    Teste azul e amarelo com o voltímetro do Uno (README, passo 5). Só ligue se der OK.</text>
 <text x="660" y="940" font-size="11.5" text-anchor="start" font-weight="normal" fill="#1f2937">3. Pino 5 do conector Dell é só chave (vazio). Use jumpers macho nos pinos 1 a 4.</text>
 <text x="660" y="957" font-size="11.5" text-anchor="start" font-weight="normal" fill="#1f2937">4. GND comum: CH2 −, trilho − de cima e de baixo, Uno, ESP32 (GND de cima) e cooler (preto).</text>
 <text x="660" y="974" font-size="11.5" text-anchor="start" font-weight="normal" fill="#1f2937">5. LM35 1 → A0 e LM35 2 → A2, lado a lado. Cada um: 100 nF (+Vs↔GND) e 100 kΩ (Vout↔GND).</text>

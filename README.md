@@ -73,7 +73,7 @@
 2. **Divisor resistivo na UART (obrigatório):** `D1 (TX Uno)` → `1 kΩ` → nó (`P16`/RX2 do ESP32) → `2 kΩ` → `GND`. Nunca ligue 5 V direto no GPIO do ESP32.
 3. **Cooler Delta QUR0812SH (12 V, 0,50 A, 4 fios, conector Dell de 5 pinos)** (etapa 02, ver `hardware/wokwi/02-redundancia-cooler/README.md`):
    - Pino 1 amarelo (tacômetro) → `1 kΩ` → `D9`; pino 2 vermelho → `+12 V` (CH2); pino 3 preto → `GND`; pino 4 azul (PWM) → `1 kΩ` → `D10`; pino 5 é só chave.
-   - O cooler tem driver próprio: não há transistor nem diodo. Antes de ligar ao Uno, alimente só vermelho/preto e meça azul e amarelo contra o GND (devem ficar ≤ 5,3 V).
+   - O cooler tem driver próprio: não há transistor nem diodo. Antes de ligar ao Uno, alimente só vermelho/preto e teste azul e amarelo com o voltímetro do próprio Uno (`make -C firmware-atmega flash-diag`, divisor 100k/100k no `A3`): só ligue se der `OK` (≤ 5,5 V).
    - O `GND` do CH2 precisa ser comum ao `GND` da lógica (o PWM e o tacômetro são referidos a ele).
 4. **LCD 1602A paralelo:** `VSS → GND`, `VDD → 5V`, `VO → pino central do potenciômetro 10 kΩ` (contraste), `RW → GND`, `A → 5V` (via 220 Ω se a placa não tiver resistor onboard), `K → GND`.
 5. **Segurança térmica:** a caixa de MDF suporta até `75 °C`. Acima disso o firmware força o cooler a 100% e sinaliza `SOBRETEMP` (a lâmpada não é desligável pelo sistema, então desligue o canal dela manualmente se o alarme persistir).

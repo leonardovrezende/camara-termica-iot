@@ -276,10 +276,10 @@ text(col_x(C_NODE) + 6, ROW_Y["a"] + 4, "← nó ≈ 3,3 V", 10.5, weight="bold"
 
 # ---------------- Notas ----------------
 notes = [
-    "1. ANTES de ligar: CH2 em 12,0 V / ~0,8 A com a saída desligada; meça 12 V no trilho + de CIMA",
-    "    e 5 V no trilho + de BAIXO. Os dois + nunca se encontram (12 V no 5V queima Uno e LM35s).",
+    "1. ANTES de ligar: CH2 em 12,0 V / ~0,8 A no visor, com a saída desligada. 12 V só no trilho +",
+    "    de CIMA, 5 V no de BAIXO. Os dois + nunca se encontram (12 V no 5V queima Uno e LM35s).",
     "2. Cooler sem o Uno: ligue só vermelho (12 V) e preto (GND). Ele deve girar no máximo.",
-    "    Meça azul e amarelo contra o GND: ≤ 5,3 V. Só então ligue-os à protoboard.",
+    "    Teste azul e amarelo com o voltímetro do Uno (README, passo 5). Só ligue se der OK.",
     "3. Pino 5 do conector Dell é só chave (vazio). Use jumpers macho nos pinos 1 a 4.",
     "4. GND comum: CH2 −, trilho − de cima e de baixo, Uno, ESP32 (GND de cima) e cooler (preto).",
     "5. LM35 1 → A0 e LM35 2 → A2, lado a lado. Cada um: 100 nF (+Vs↔GND) e 100 kΩ (Vout↔GND).",

@@ -14,6 +14,7 @@ Controlador PID em C bare metal no ATmega328P integrado a um ESP32 (MQTT) e dash
 
 ## Comandos
 - Testes unitários (host): `make -C firmware-atmega test`
+- Voltímetro de bancada (sem multímetro; programa separado no A3 com divisor 100k/100k, saída a 38400 bps): `make -C firmware-atmega flash-diag PORT=/dev/ttyACM1` (depois regravar o firmware principal)
 - Build e gravação no Uno em modo simulação (bancada sem maquete): `make -C firmware-atmega SIM=1 flash PORT=/dev/ttyACM0`
 - Build e gravação no Uno em modo real (maquete com LM35): `make -C firmware-atmega SIM=0 flash PORT=/dev/ttyACM0`
 - Compilar e gravar ESP32: `arduino-cli compile --upload --fqbn esp32:esp32:esp32 -p /dev/ttyACM1 firmware-esp32/camara_esp32`

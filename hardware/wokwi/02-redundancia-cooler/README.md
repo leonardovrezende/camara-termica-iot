@@ -63,7 +63,7 @@ Telemetria (18 campos):
 | **CH1** | 30,7 V | Só a lâmpada. **Sem GND comum** com nada |
 
 **Atenção: agora há duas tensões na mesma protoboard.**
-- **Antes de ligar o CH2:** ajuste os 12,0 V com a saída desligada, ligue e meça os **12 V no trilho + de cima** e os **5 V no trilho + de baixo** (este com o Uno na USB).
+- **Antes de ligar o CH2:** ajuste os 12,0 V no visor da fonte com a saída desligada. Depois, confira qual trilho é qual com o voltímetro do Uno (passo 5): o trilho + de baixo deve dar ~5 V (OK), e o de cima, `PERIGO` (12 V).
 - **Os dois trilhos `+` nunca podem se encostar.** 12 V no 5V queimam o Uno e os LM35.
 
 Os **GNDs são todos comuns**: CH2 `−`, trilho `−` de cima, trilho `−` de baixo, Uno, ESP32 e o preto do cooler. O PWM e o tacômetro têm o GND como referência.
@@ -137,9 +137,32 @@ Solte o sensor: o aviso some quando o Δ cai abaixo de 1,5 °C.
 
 Reconecte o fio. Depois, solte os dois `Vout`: a segurança acusa `FALHA LM35` e o cooler é comandado a 100%.
 
-**5. Cooler sozinho, antes de ligar ao Uno.**
-1. Com o CH2 em 12,0 V / 0,8 A, ligue **só o vermelho (12 V) e o preto (GND)**. Sem sinal no azul, o cooler deve girar no máximo, consumindo até ~0,5 A.
-2. Com o multímetro, meça o **azul** e o **amarelo** contra o GND, ainda soltos. O esperado é cerca de 3,3 a 5 V no azul (pull-up interno do cooler) e um valor entre 0 V e alguns volts no amarelo. **Se algum passar de 5,3 V, não ligue ao Uno** e me avise.
+**5. Cooler sozinho, antes de ligar ao Uno (sem multímetro: o Uno vira voltímetro).**
+1. Com o CH2 em 12,0 V / 0,8 A, ligue **só o vermelho (12 V) e o preto (GND)**. Sem sinal no azul, o cooler deve girar no máximo, e o visor da fonte deve mostrar até ~0,5 A.
+2. Grave o voltímetro no Uno, com o fio da UART no `D0` desconectado:
+   ```
+   make -C firmware-atmega flash-diag PORT=/dev/ttyACM1
+   ```
+3. Monte um divisor na metade de cima, nas colunas livres:
+   - um 100 kΩ da coluna 25 à 28 (linha `b`);
+   - outro 100 kΩ da coluna 28 à 30 (linha `c`);
+   - a coluna 30 (linha `e`) → trilho `−`;
+   - a coluna 28 (linha `e`) → Uno **`A3`**.
+
+   Se não tiver outros dois de 100 kΩ, use por um momento os dois pull-downs dos LM35.
+4. Abra a leitura, com a ponte e o Arduino IDE fechados:
+   ```
+   arduino-cli monitor -p /dev/ttyACM1 -c baudrate=38400
+   ```
+   Com a coluna 25 solta, deve aparecer `fio = 0,00 V ... OK`.
+5. Encoste o fio a medir na coluna 25, um de cada vez: primeiro o **azul**, depois o **amarelo**.
+   - `OK` (≤ 5,5 V): pode ligar ao Uno. Espera-se cerca de 3,3 a 5 V no azul, e de 0 V a poucos volts no amarelo.
+   - `DUVIDOSO` ou `PERIGO`: **não ligue** e me avise.
+
+   O mesmo teste confirma os trilhos: o `+` de baixo dá ~5 V, e o `+` de cima dá `PERIGO`, porque está em 12 V.
+6. Desmonte o divisor e regrave o firmware principal (`make -C firmware-atmega SIM=0 flash PORT=/dev/ttyACM1`).
+
+O divisor 100k/100k mantém o Uno seguro durante a medição: mesmo com 12 V no fio, o `A3` vê 6 V através de 100 kΩ, uma corrente desprezível para o diodo de proteção do pino.
 
 **6. Cooler pelo Uno.** Ligue o amarelo (coluna 27) e o azul (coluna 30).
 - **Liga:** ponha o setpoint em **20 °C** e clique em "Aplicar". O cooler deve acelerar perto do máximo, e o cartão "Cooler 12 V" mostra a rotação. Espere alguns milhares de rpm.
