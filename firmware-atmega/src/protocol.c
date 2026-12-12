@@ -228,9 +228,11 @@ void proto_format_telemetry(char *buf,
                             uint8_t fault,
                             float t1_c,
                             float t2_c,
-                            uint8_t sens_flags) {
-    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,t1,t2,sens*CS\n
-     * temp = temperatura conjunta dos dois LM35 (a que o PID usa). */
+                            uint8_t warn_flags,
+                            uint16_t fan_rpm) {
+    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,t1,t2,warn,rpm*CS\n
+     * temp = temperatura conjunta dos dois LM35 (a que o PID usa);
+     * warn = bits FUSION_* (sensor_fusion.h) e WARN_FAN_STALL (fan_monitor.h). */
     uint8_t pos = 0;
     pos = append_str(buf, pos, buf_size, "T,");
     pos = append_fixed2(buf, pos, buf_size, temp_c);
@@ -263,7 +265,9 @@ void proto_format_telemetry(char *buf,
     pos = append_char(buf, pos, buf_size, ',');
     pos = append_fixed2(buf, pos, buf_size, t2_c);
     pos = append_char(buf, pos, buf_size, ',');
-    pos = append_uint(buf, pos, buf_size, sens_flags);
+    pos = append_uint(buf, pos, buf_size, warn_flags);
+    pos = append_char(buf, pos, buf_size, ',');
+    pos = append_uint(buf, pos, buf_size, fan_rpm);
     finalize_frame(buf, pos, buf_size);
 }
 

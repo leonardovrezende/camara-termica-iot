@@ -9,7 +9,7 @@
 ## 1. Arquitetura do Sistema
 
 ```text
-  [2× LM35 + Fim de Curso] ──► [ATmega328P (C bare metal)] ──► [Cooler 12V (TIP122)]
+  [2× LM35 + Fim de Curso] ──► [ATmega328P (C bare metal)] ──► [Cooler 12V 4 fios (PWM + tacômetro)]
   [Lâmpada halógena sempre ligada (carga térmica, fora da malha)]
   [LCD 16×2 + Encoder ] ◄──►   Time-Triggered (1 ms)
                                       │ UART 38400 bps (NMEA *CS)
@@ -24,8 +24,8 @@
 | Timer | Modo | Frequência | Uso |
 |---|---|---|---|
 | **Timer0** | CTC (`OCR0A=249`, prescaler 64) | 1000 Hz (1 ms) | Tick do Time-Triggered Scheduler |
-| **Timer1** | — | — | Livre (o projeto não usa servo/damper) |
-| **Timer2** | Phase-Correct PWM (prescaler 128) | ~245 Hz | `OC2A` (D11): Cooler 12 V via TIP122 + 1N4007 |
+| **Timer1** | Phase-Correct PWM, modo 11 (TOP = `OCR1A` = 320, prescaler 1) | 25 kHz | `OC1B` (D10): fio azul (PWM) do cooler de 4 fios |
+| **Timer2** | — | — | Livre |
 
 ---
 
@@ -43,9 +43,9 @@
 | **D6** | `PD6` | LCD D5 | HD44780 modo 4 bits |
 | **D7** | `PD7` | LCD D6 | HD44780 modo 4 bits |
 | **D8** | `PB0` | LCD D7 | HD44780 modo 4 bits |
-| **D9** | `PB1` | Livre | |
-| **D10** | `PB2` | Livre | |
-| **D11** | `PB3` | Base TIP122 (via 1 kΩ) | `OC2A`, PWM ~245 Hz para Cooler 12 V |
+| **D9** | `PB1` | Tacômetro do cooler (fio amarelo, via 1 kΩ) | `PCINT1` com pull-up interno; 2 pulsos por volta |
+| **D10** | `PB2` | PWM do cooler (fio azul, via 1 kΩ) | `OC1B`, 25 kHz |
+| **D11** | `PB3` | Livre | |
 | **D12** | `PB4` | LCD RS | Seleção comando/dado |
 | **D13** | `PB5` | LCD E | Enable |
 | **A0** | `PC0` | LM35 1 (`Vout`) | `ADC0` com referência interna `1,1 V` (0 a 110 °C, média 16×). Pull-down de `100 kΩ` para o GND (fio solto → LM35 falho) |
@@ -71,11 +71,10 @@
    - **Canal da lâmpada:** a lâmpada halógena de 60 W fica sempre ligada e fora do controle do ATmega. Na bancada, com 30,7 V, ela puxou cerca de 0,23 A (~7 W). Esse canal **não** precisa de GND comum com as placas.
    - **Canal da lógica (5,0 V):** ajuste a tensão para **5,00 V** e o limite de corrente para **~1 A** com o canal desligado das placas, e só então conecte. Esse canal alimenta o Uno (pino `5V`), o ESP32 (pino `VIN`/`5V`) e o LM35 pelos barramentos da protoboard. Detalhes e ressalvas sobre USB em `hardware/wokwi/01-medicao-temperatura/README.md`.
 2. **Divisor resistivo na UART (obrigatório):** `D1 (TX Uno)` → `1 kΩ` → nó (`P16`/RX2 do ESP32) → `2 kΩ` → `GND`. Nunca ligue 5 V direto no GPIO do ESP32.
-3. **Cooler 12 V + TIP122 + 1N4007** (etapa 02, ver `hardware/wokwi/02-redundancia-cooler/README.md`):
-   - Pinagem frontal do TIP122: **1 = Base**, **2 = Coletor**, **3 = Emissor**.
-   - `D11` → `1 kΩ` → Base (1); Emissor (3) → `GND`; Coletor (2) → negativo do cooler; positivo do cooler → `+12 V`.
-   - **Diodo 1N4007** em antiparalelo nos terminais do cooler (faixa/cátodo no `+12 V`, ânodo no Coletor do TIP122).
-   - O `GND` da fonte de 12 V do cooler precisa ser comum ao `GND` da lógica (o TIP122 é comandado pelo `D11`).
+3. **Cooler Delta QUR0812SH (12 V, 0,50 A, 4 fios, conector Dell de 5 pinos)** (etapa 02, ver `hardware/wokwi/02-redundancia-cooler/README.md`):
+   - Pino 1 amarelo (tacômetro) → `1 kΩ` → `D9`; pino 2 vermelho → `+12 V` (CH2); pino 3 preto → `GND`; pino 4 azul (PWM) → `1 kΩ` → `D10`; pino 5 é só chave.
+   - O cooler tem driver próprio: não há transistor nem diodo. Antes de ligar ao Uno, alimente só vermelho/preto e meça azul e amarelo contra o GND (devem ficar ≤ 5,3 V).
+   - O `GND` do CH2 precisa ser comum ao `GND` da lógica (o PWM e o tacômetro são referidos a ele).
 4. **LCD 1602A paralelo:** `VSS → GND`, `VDD → 5V`, `VO → pino central do potenciômetro 10 kΩ` (contraste), `RW → GND`, `A → 5V` (via 220 Ω se a placa não tiver resistor onboard), `K → GND`.
 5. **Segurança térmica:** a caixa de MDF suporta até `75 °C`. Acima disso o firmware força o cooler a 100% e sinaliza `SOBRETEMP` (a lâmpada não é desligável pelo sistema, então desligue o canal dela manualmente se o alarme persistir).
 
@@ -106,7 +105,7 @@ arduino-cli upload  --fqbn esp32:esp32:esp32 -p /dev/ttyACM1 firmware-esp32/cama
 ### Montagem por etapas (Wokwi)
 Cada etapa da montagem tem uma vista de montagem (`montagem.svg`, com fonte, protoboard e tensões), um `diagram.json` do Wokwi, a tabela de ligações e o roteiro de teste em `hardware/wokwi/`:
 - [`01-medicao-temperatura`](hardware/wokwi/01-medicao-temperatura/README.md): Uno + ESP32 + LM35.
-- [`02-redundancia-cooler`](hardware/wokwi/02-redundancia-cooler/README.md): segundo LM35 (redundância) + cooler 12 V com TIP122, placas na USB e CH2 em 12 V.
+- [`02-redundancia-cooler`](hardware/wokwi/02-redundancia-cooler/README.md): segundo LM35 (redundância) + cooler Delta de 4 fios (PWM 25 kHz + tacômetro), placas na USB e CH2 em 12 V.
 
 ### Configurar Wi-Fi do ESP32 (sem recompilar)
 Pela serial USB (`115200 bps`) ou pelo terminal do `usb_bridge.py`:
@@ -129,9 +128,10 @@ Em seguida, abra `docs/index.html` no navegador, acesse o link publicado em `htt
 Frames ASCII terminados em `\n` com checksum XOR opcional em entrada manual e obrigatório na saída (`*XX`):
 
 - **Telemetria (ATmega → ESP32, 2 Hz):**
-  `T,<temp>,<sp>,<err>,<P>,<I>,<D>,<cooler%>,<door>,<kp>,<ki>,<kd>,<sim>,<fault>,<t1>,<t2>,<sens>*CS`
+  `T,<temp>,<sp>,<err>,<P>,<I>,<D>,<cooler%>,<door>,<kp>,<ki>,<kd>,<sim>,<fault>,<t1>,<t2>,<warn>,<rpm>*CS`
   - `temp`: temperatura conjunta dos dois LM35, a que o PID e a segurança usam (média; a maior leitura se divergirem > 2 °C por 1 s; só a válida se uma falhar; `-99.00` se as duas falharem). `t1`/`t2`: leituras de `A0`/`A2`.
-  - `sens`: bits `1` = LM35 1 falhou, `2` = LM35 2 falhou, `4` = leituras divergentes. É aviso, não falha: o sistema segue controlando.
+  - `warn`: bits `1` = LM35 1 falhou, `2` = LM35 2 falhou, `4` = leituras divergentes, `8` = cooler parado (comandado ≥ 30% e < 300 rpm por 3 s). São avisos, não falhas: o sistema segue controlando.
+  - `rpm`: rotação do cooler pelo tacômetro (estimada a partir do comando no modo SIM).
   - `fault`: `0` = OK, `1` = falha de sensor (os dois LM35 fora de 5–105 °C; cooler a 100% na hora), `2` = sobretemperatura (≥ 75 °C por 300 ms, libera ≤ 70 °C). Com falha ativa: cooler 100% e PID em espera.
 - **Boot:** `ACK,BOOT_OK` (ou `ACK,BOOT_WDT` se o reset veio do watchdog de 500 ms e o bootloader preservou o `MCUSR`). O modo simulação/real no boot vem só do build (`SIM=0/1`), nunca da EEPROM.
 - **Comandos (ESP32 → ATmega):**

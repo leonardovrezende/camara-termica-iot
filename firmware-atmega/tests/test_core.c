@@ -10,6 +10,7 @@
 #include "menu.h"
 #include "safety.h"
 #include "sensor_fusion.h"
+#include "fan_monitor.h"
 
 static bool nearf(float a, float b, float tol) {
     return fabsf(a - b) <= tol;
@@ -114,7 +115,7 @@ static void test_protocol_checksum_and_parser(void) {
     pid_compute(&pid, 32.5f, 0.1f);
     char tel[128];
     proto_format_telemetry(tel, (uint8_t)sizeof(tel), 32.5f, &pid, 45U, false, true, SAFETY_OK,
-                           32.4f, 32.6f, 0U);
+                           32.4f, 32.6f, 0U, 2400U);
     assert(strncmp(tel, "T,32.50,30.00,2.50,", 19) == 0);
     assert(proto_verify_and_strip(tel));
 
@@ -123,26 +124,29 @@ static void test_protocol_checksum_and_parser(void) {
     pid.term_p     = -0.002f;
     pid.term_d     = -0.004f;
     proto_format_telemetry(tel, (uint8_t)sizeof(tel), 30.0f, &pid, 0U, false, true, SAFETY_OK,
-                           30.0f, 30.0f, 0U);
+                           30.0f, 30.0f, 0U, 0U);
     assert(strstr(tel, "-0.00") == NULL);
 
-    /* Telemetria: T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,t1,t2,sens (17 campos) */
+    /* Telemetria: T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,t1,t2,warn,rpm (18 campos) */
     proto_format_telemetry(tel, (uint8_t)sizeof(tel), 80.0f, &pid, 100U, false, false,
-                           SAFETY_OVERTEMP, 79.10f, 81.25f, FUSION_DIVERGE);
+                           SAFETY_OVERTEMP, 79.10f, 81.25f, FUSION_DIVERGE | WARN_FAN_STALL, 4830U);
     assert(proto_verify_and_strip(tel));
     int fields = 1;
     for (const char *c = tel; *c; c++) {
         if (*c == ',') fields++;
     }
-    assert(fields == 17);
+    assert(fields == 18);
     assert(strstr(tel, ",100,0,") != NULL); /* cooler, door */
-    assert(strstr(tel, ",2,79.10,81.25,4") != NULL); /* fault, t1, t2, sens */
+    /* fault, t1, t2, warn, rpm no fim (o checksum já foi removido) */
+    const char *tail = ",2,79.10,81.25,12,4830";
+    assert(strcmp(tel + strlen(tel) - strlen(tail), tail) == 0);
 
     /* Pior caso (valores longos e negativos) cabe no buffer de 128 bytes com checksum */
     pid_init(&pid, 199.99f, 49.99f, 99.99f, 65.0f);
     pid.last_error = -999.99f; pid.term_p = -9999.99f; pid.term_i = -9999.99f; pid.term_d = -9999.99f;
     proto_format_telemetry(tel, (uint8_t)sizeof(tel), FUSION_INVALID_C, &pid, 100U, true, true,
-                           SAFETY_SENSOR_FAULT, -99.0f, -99.0f, FUSION_S1_FAIL | FUSION_S2_FAIL);
+                           SAFETY_SENSOR_FAULT, -99.0f, -99.0f,
+                           FUSION_S1_FAIL | FUSION_S2_FAIL | WARN_FAN_STALL, 65535U);
     assert(strlen(tel) < sizeof(tel) - 1U);
     assert(proto_verify_and_strip(tel));
 
@@ -186,7 +190,7 @@ static void test_menu_navigation_and_editing(void) {
     assert(m.save_requested);
 
     /* Linhas LCD sempre têm exatamente 16 caracteres */
-    menu_telemetry_t tel = {32.4f, 45U, false, true, SAFETY_OK, 32.3f, 32.5f, 0U};
+    menu_telemetry_t tel = {32.4f, 45U, false, true, SAFETY_OK, 32.3f, 32.5f, 0U, 2400U};
     char l0[17], l1[17];
     m.screen = MENU_SCREEN_STATUS;
     menu_format_lines(&m, &pid, &tel, l0, l1);
@@ -205,24 +209,29 @@ static void test_menu_navigation_and_editing(void) {
 
     /* Avisos dos dois LM35 na tela de status (falha geral tem prioridade) */
     tel.fault = SAFETY_OK;
-    tel.sens  = FUSION_DIVERGE;
+    tel.warn  = FUSION_DIVERGE;
     menu_format_lines(&m, &pid, &tel, l0, l1);
     assert(strlen(l1) == 16U && strstr(l1, "DIVERG") != NULL);
-    tel.sens  = FUSION_S2_FAIL;
+    tel.warn  = FUSION_S2_FAIL;
     menu_format_lines(&m, &pid, &tel, l0, l1);
     assert(strlen(l1) == 16U && strstr(l1, "LM35 2") != NULL);
 
+    /* Cooler parado tem prioridade sobre os avisos dos LM35 */
+    tel.warn  = FUSION_DIVERGE | WARN_FAN_STALL;
+    menu_format_lines(&m, &pid, &tel, l0, l1);
+    assert(strlen(l1) == 16U && strstr(l1, "COOLER PARADO") != NULL);
+
     /* Tela dos sensores mostra as duas leituras e a diferença */
     m.screen = MENU_SCREEN_SENSORS;
-    tel.sens = 0U; tel.t1_c = 26.1f; tel.t2_c = 26.4f;
+    tel.warn = 0U; tel.t1_c = 26.1f; tel.t2_c = 26.4f;
     menu_format_lines(&m, &pid, &tel, l0, l1);
     assert(strlen(l0) == 16U && strlen(l1) == 16U);
     assert(strstr(l0, "26.1") != NULL && strstr(l0, "26.4") != NULL);
     assert(strstr(l1, "0.3") != NULL && strstr(l1, "OK") != NULL);
-    tel.sens = FUSION_DIVERGE; tel.t2_c = 29.6f;
+    tel.warn = FUSION_DIVERGE; tel.t2_c = 29.6f;
     menu_format_lines(&m, &pid, &tel, l0, l1);
     assert(strstr(l1, "3.5") != NULL && strstr(l1, "DIVERG") != NULL);
-    tel.sens = FUSION_S1_FAIL;
+    tel.warn = FUSION_S1_FAIL;
     menu_format_lines(&m, &pid, &tel, l0, l1);
     assert(strlen(l1) == 16U && strstr(l1, "LM35 1") != NULL);
 }
@@ -370,6 +379,45 @@ static void test_fusion_both_failed_trips_safety(void) {
     assert(fusion_flags(&f) == FUSION_S1_FAIL);
 }
 
+/* Etapa 02: cooler Delta de 4 fios com tacômetro (2 pulsos por volta). */
+static void test_fan_rpm_and_stall(void) {
+    /* 80 pulsos em 1 s = 40 voltas/s = 2400 rpm */
+    assert(fan_rpm_from_pulses(80U, 1000U) == 2400U);
+    assert(fan_rpm_from_pulses(0U, 1000U) == 0U);
+    assert(fan_rpm_from_pulses(40U, 500U) == 2400U);
+
+    fan_monitor_t f;
+    fan_monitor_init(&f);
+
+    /* Cooler desligado ou em rotação baixa comandada: parado não é defeito */
+    for (int i = 0; i < 10; i++) assert(fan_monitor_update(&f, 0U, 0U) == 0U);
+    for (int i = 0; i < 10; i++) {
+        assert(fan_monitor_update(&f, FAN_STALL_MIN_CMD_PCT - 1U, 0U) == 0U);
+    }
+
+    /* Comandado e girando: normal */
+    for (int i = 0; i < 10; i++) assert(fan_monitor_update(&f, 100U, 4800U) == 0U);
+
+    /* Comandado e sem pulsos: aviso só após FAN_STALL_SECONDS (tempo de partida) */
+    for (int i = 0; i < (int)FAN_STALL_SECONDS - 1; i++) {
+        assert(fan_monitor_update(&f, 100U, 0U) == 0U);
+    }
+    assert(fan_monitor_update(&f, 100U, 0U) == WARN_FAN_STALL);
+
+    /* Comando cai para zero: sem como verificar, o aviso permanece */
+    assert(fan_monitor_update(&f, 0U, 0U) == WARN_FAN_STALL);
+
+    /* Voltou a girar: aviso sai na hora */
+    assert(fan_monitor_update(&f, 60U, FAN_STALL_RPM + 50U) == 0U);
+
+    /* Rotação abaixo do limiar conta como parado; uma leitura boa zera a contagem */
+    fan_monitor_update(&f, 100U, 100U);
+    fan_monitor_update(&f, 100U, 3000U);
+    for (int i = 0; i < (int)FAN_STALL_SECONDS - 1; i++) {
+        assert(fan_monitor_update(&f, 100U, 100U) == 0U);
+    }
+}
+
 int main(void) {
     test_pid_cooling_direction_and_terms();
     test_pid_anti_windup();
@@ -383,6 +431,7 @@ int main(void) {
     test_fusion_average_and_single_sensor();
     test_fusion_divergence_uses_hotter_sensor();
     test_fusion_both_failed_trips_safety();
-    printf("ALL TESTS PASSED (12/12)\n");
+    test_fan_rpm_and_stall();
+    printf("ALL TESTS PASSED (13/13)\n");
     return 0;
 }

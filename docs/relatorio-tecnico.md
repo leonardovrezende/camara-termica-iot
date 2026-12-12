@@ -18,7 +18,8 @@ flowchart LR
     SW["Fim de curso KW4-3Z-3 (A1)"] --> AVR
     ENC["Encoder rotativo (D2, D3, D4)"] --> AVR
     AVR --> LCD["LCD 16x2 HD44780\n4 bits (D5-D8, D12, D13)"]
-    AVR --> FAN["Cooler 12 V\nTIP122 + 1N4007 (D11 / Timer2)"]
+    AVR -->|"PWM 25 kHz (D10 / Timer1)"| FAN["Cooler 12 V 4 fios\nDelta QUR0812SH"]
+    FAN -->|"tacômetro (D9)"| AVR
     LAMP["Lâmpada halógena 60 W\nsempre ligada (canal próprio da fonte)"] -.->|"calor"| LM35
     AVR <-->|"UART 38400 bps\nDivisor 1k/2k no TX"| ESP["ESP32\nWi-Fi + MQTT"]
     ESP <-->|"TCP 1883"| BROKER["Broker MQTT\nbroker.emqx.io"]
@@ -35,7 +36,7 @@ flowchart LR
 | Chave fim de curso KW4-3Z-3 | Detecção de porta aberta | `A1` (`INPUT_PULLUP`), COM no GND e NC em `A1` |
 | Display LCD 1602A (HD44780) | Exibição de temperatura, erro e menu PID | 4 bits em `D5`..`D8`, `D12` (RS), `D13` (E) |
 | Encoder rotativo com botão | Navegação e sintonia local de Kp, Ki, Kd e Setpoint | `D2` (`INT0`), `D3` (`INT1`), `D4` (botão) |
-| Cooler DC 12 V | Carga indutiva controlada (exaustor) | 12 V chaveado por TIP122 + diodo 1N4007 (`D11`) |
+| Cooler Delta QUR0812SH (Dell DW014) | Exaustor de 4 fios, 12 V / 0,50 A, com driver interno | 12 V direto do CH2; PWM em `D10` e tacômetro em `D9`, ambos via 1 kΩ |
 | Lâmpada halógena 60 W | Carga térmica constante (perturbação, fora da malha) | Canal próprio da fonte DC (30,7 V, ~0,23 A) |
 | Fonte DC de bancada multicanal | CH1: lâmpada; CH2: 12,0 V (limite ~0,5 A) para o cooler | CH2 com GND comum à lógica na protoboard |
 
@@ -43,7 +44,7 @@ flowchart LR
 
 O ATmega328P opera em 5 V e o ESP32 opera em 3,3 V. A linha TX do Uno (`D1`) passa por um divisor resistivo de 1 kΩ e 2 kΩ antes de entrar no RX2 do ESP32 (`GPIO16`), limitando o sinal a 3,33 V. No sentido oposto, os 3,3 V do TX2 do ESP32 (`GPIO17`) superam o limiar lógico alto do ATmega328P (`0,6 * 5 V = 3,0 V`) e entram direto em `D0`.
 
-No acionamento do cooler 12 V, um resistor de 1 kΩ limita a corrente de base do TIP122 e um diodo 1N4007 em antiparalelo absorve o pico indutivo no desligamento. A frequência de PWM do Timer2 foi fixada em ~245 Hz (Phase-Correct, prescaler 128) para manter a comutação dentro da faixa confortável do Darlington e do 1N4007 sem aquecimento excessivo.
+O cooler é um modelo de processador de 4 fios, com driver interno: a alimentação de 12 V fica sempre ligada e a velocidade é ditada por um sinal lógico de PWM a 25 kHz, a frequência do padrão de coolers de 4 fios, fora da faixa audível. Por isso não há transistor de potência nem diodo de roda livre no circuito. O PWM sai do `OC1B` (`D10`) e o tacômetro (coletor aberto, 2 pulsos por volta) entra em `D9` com o pull-up interno do ATmega; os dois passam por resistores de 1 kΩ em série, que protegem o Uno caso algum fio do cooler apresente tensão acima de 5 V.
 
 ## 3. Lógica de controle
 
@@ -70,7 +71,7 @@ Quando a temperatura interna ultrapassa o setpoint, o erro é positivo e a açã
 - Integral: `I = Ki * integral`, com anti-windup condicional (a integração para quando a saída satura em 0% ou 100% no mesmo sentido do erro)
 - Derivativo: `D = Kd * de_filtrado`, aplicando um filtro passa-baixa exponencial (`alpha = 0,30`) sobre `(e[k] - e[k-1]) / dt` para atenuar ruído de leitura
 
-Para vencer a inércia inicial do cooler DC 12 V, qualquer comando diferente de zero mapeia linearmente a faixa de 1% a 100% para 20% a 100% de duty cycle no Timer2, enquanto 0% zera `OCR2A` completamente.
+Para vencer a inércia inicial do cooler DC 12 V, qualquer comando diferente de zero mapeia linearmente a faixa de 1% a 100% para 20% a 100% de duty cycle no Timer1, enquanto 0% zera `OCR1B` completamente.
 
 Quando a chave fim de curso indica porta aberta, o evento é registrado no LCD e no dashboard. Como a lâmpada não é controlável, a única ação de segurança disponível é a ventilação: com falha do sensor ou sobretemperatura (≥ 75 °C, limite da caixa de MDF), o cooler é forçado a 100%.
 
@@ -78,12 +79,13 @@ Quando a chave fim de curso indica porta aberta, o evento é registrado no LCD e
 
 ### ATmega328P (`firmware-atmega/`)
 
-Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Arduino, ocupando 16.068 bytes de flash (49,0%) e 1.133 bytes de SRAM (55,3%). Os módulos ficam separados em `src/` e `include/`:
+Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Arduino, ocupando 16.582 bytes de flash (50,6%) e 1.158 bytes de SRAM (56,5%). Os módulos ficam separados em `src/` e `include/`:
 
 - `scheduler.c`: base de tempo de 1 ms no Timer0 e despacho cooperativo.
 - `adc.c`: configuração do ADC com referência interna de 1,1 V (resolução de ~0,107 °C/step no LM35) e média de 16 leituras por canal (`A0` e `A2`), descartando a primeira conversão após cada troca de canal do multiplexador.
 - `sensor_fusion.c`: redundância na entrada. Com os dois LM35 válidos, a temperatura de controle é a média; se divergirem mais de 2 °C por 1 s (histerese de retorno em 1,5 °C), usa-se a maior leitura, que é o lado seguro, pois a lâmpada não é desligável; um sensor fora de 5–105 °C sai da conta imediatamente e é declarado falho após 300 ms. Os avisos seguem como bits no 17º campo da telemetria (`sens`), e só a falha dos dois aciona a falha de sensor da supervisão.
-- `actuators.c`: Timer2 em Phase-Correct PWM ~245 Hz (`OC2A`) para o cooler. O Timer1 fica livre.
+- `actuators.c`: Timer1 em Phase-Correct PWM de 25 kHz (modo 11, TOP = `OCR1A` = 320, saída em `OC1B`/`D10`) e contagem de pulsos do tacômetro por interrupção de mudança de nível (`PCINT1`/`D9`). O TOP fica em `OCR1A`, e não em `ICR1`, para que o pino de captura `ICP1` (`D8`, usado pelo LCD) não interfira. O Timer2 fica livre.
+- `fan_monitor.c`: converte os pulsos do tacômetro em rpm a cada 1 s e sinaliza cooler parado quando ele é comandado com 30% ou mais e fica abaixo de 300 rpm por 3 s. É um aviso, não uma falha: a proteção final continua sendo a sobretemperatura.
 - `encoder.c`: decodificação em quadratura via `INT0` e `INT1` usando tabela Gray code de 16 estados, imune a bounce mecânico.
 - `lcd.c` e `menu.c`: driver HD44780 em 4 bits com cache de linha e menu rotativo para telas de status, termos P/I/D e edição de Setpoint, Kp, Ki, Kd e modo de simulação. Pressão longa no botão salva a configuração na EEPROM.
 - `eeprom_cfg.c`: gravação de ganhos e setpoint na EEPROM interna com palavra mágica (`0xCA3A`) e checksum XOR.
@@ -105,7 +107,7 @@ O dashboard é uma página HTML/JS única que conecta direto ao broker MQTT por 
 
 ### Testes unitários (host)
 
-A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c`, `menu.c`, `safety.c` e `sensor_fusion.c`) foi compilada com `gcc` e validada por doze suítes em `firmware-atmega/tests/test_core.c`:
+A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c`, `menu.c`, `safety.c`, `sensor_fusion.c` e `fan_monitor.c`) foi compilada com `gcc` e validada por treze suítes em `firmware-atmega/tests/test_core.c`:
 
 1. Direção de atuação e cálculo dos termos P, I e D no resfriamento.
 2. Bloqueio de windup integral sob saturação prolongada em 100%.
@@ -119,8 +121,9 @@ A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c`, `
 10. Fusão dos dois LM35: média, exclusão imediata de leitura fora da faixa, declaração de falha após 300 ms e retorno só após 1 s válido.
 11. Divergência entre os LM35: aviso após 1 s acima de 2 °C, uso da maior leitura, histerese de retorno e imunidade a ruído isolado.
 12. Falha dos dois LM35 levando à falha de sensor da supervisão (cooler a 100%), e operação normal com um único sensor válido.
+13. Monitor do cooler: conversão de pulsos do tacômetro em rpm e aviso de cooler parado só depois do tempo de partida, sem alarme com comando baixo.
 
-O firmware completo (`.elf`) também foi executado no emulador `simavr` com tensões injetadas em `ADC0`: 300 mV (29,97 °C, operação normal), 0 V (`fault=1` em menos de 1 s), retorno a 300 mV (recuperação após 1 s), 800 mV (`fault=2`) e 690 mV (liberação pela histerese), sem nenhum reset do watchdog ao longo de 12 s simulados. Com dois sensores, um segundo cenário injetou tensões independentes em `ADC0` e `ADC2`: 300/304 mV (média de 30,13 °C), 300/350 mV (aviso de divergência após 1 s e controle pela maior leitura, 34,91 °C), 300/0 mV (LM35 2 falho, controle só pelo LM35 1), 0/0 mV (`fault=1` com cooler a 100% já no primeiro ciclo) e retorno a 300/302 mV (recuperação).
+O firmware completo (`.elf`) também foi executado no emulador `simavr` com tensões injetadas em `ADC0`: 300 mV (29,97 °C, operação normal), 0 V (`fault=1` em menos de 1 s), retorno a 300 mV (recuperação após 1 s), 800 mV (`fault=2`) e 690 mV (liberação pela histerese), sem nenhum reset do watchdog ao longo de 12 s simulados. Com dois sensores, um segundo cenário injetou tensões independentes em `ADC0` e `ADC2`: 300/304 mV (média de 30,13 °C), 300/350 mV (aviso de divergência após 1 s e controle pela maior leitura, 34,91 °C), 300/0 mV (LM35 2 falho, controle só pelo LM35 1), 0/0 mV (`fault=1` com cooler a 100% já no primeiro ciclo) e retorno a 300/302 mV (recuperação). Um terceiro cenário injetou pulsos no `D9` a 80 bordas por segundo, lidos como 2400 rpm, e, ao cortá-los com o cooler a 100%, o aviso de cooler parado apareceu 3 s depois. Os registradores do Timer1 confirmaram TOP = 320 e `OCR1B` = 121 (25 kHz com 37,8% de duty para um comando de 23%).
 
 ### Testes de integração no hardware real (bancada sem maquete)
 

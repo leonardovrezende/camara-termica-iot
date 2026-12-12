@@ -370,9 +370,11 @@
       <div id="badgeDoor" class="badge"><span class="dot"></span><span>Porta: --</span></div>
       <div id="badgeFault" class="badge"><span class="dot"></span><span>Segurança: --</span></div>
       <div id="badgeSens" class="badge"><span class="dot"></span><span>LM35 1/2: --</span></div>
+      <div id="badgeFan" class="badge"><span class="dot"></span><span>Cooler: --</span></div>
     </div>
   </header>
 
+  <div id="fanAlert" class="sens-alert err" role="alert"></div>
   <div id="sensAlert" class="sens-alert" role="alert"></div>
 
   <section class="kpi-grid">
@@ -388,8 +390,9 @@
       <div class="kpi-sub" id="kpiErrHint">Aguardando telemetria</div>
     </div>
     <div class="card">
-      <div class="kpi-label">Exaustor (Cooler 12V)</div>
+      <div class="kpi-label">Cooler 12 V (PWM 25 kHz)</div>
       <div class="kpi-value num" id="kpiCooler">-- %</div>
+      <div class="kpi-sub num" id="kpiRpm">-- rpm</div>
       <div class="bar-bg"><div class="bar-fill" id="barCooler"></div></div>
     </div>
     <div class="card">
@@ -514,7 +517,7 @@
     let currentSim = 0;
     let currentDoor = 0;
     let currentSkew = 0;
-    const FUSION_S1_FAIL = 1, FUSION_S2_FAIL = 2, FUSION_DIVERGE = 4;
+    const FUSION_S1_FAIL = 1, FUSION_S2_FAIL = 2, FUSION_DIVERGE = 4, WARN_FAN_STALL = 8;
     const DIVERGE_LIMIT_C = 2.0;   /* FUSION_DIVERGE_C do firmware */
     let lastRxTime = 0;
 
@@ -617,6 +620,8 @@
       chart.update("none");
     }
 
+    function currentSimFlag(d) { return Number(d.sim || 0) === 1; }
+
     /* ---------------- Redundância dos LM35 ---------------- */
     function updateSensorAlert(sens, fault, t1, t2, delta) {
       const el = $("sensAlert");
@@ -648,7 +653,7 @@
       const nowStr = new Date().toLocaleTimeString("pt-BR");
 
       const fault = Number(d.fault || 0);
-      const sens  = Number(d.sens || 0);
+      const sens  = Number(d.warn || 0);   /* bits 1/2/4 = LM35, 8 = cooler parado */
       const temp  = Number(d.temp);
       const tempValid = temp > -90;   /* -99 = nenhum LM35 utilizável */
       const t1 = Number(d.t1), t2 = Number(d.t2);
@@ -668,6 +673,18 @@
       $("kpiErrHint").textContent = Math.abs(errVal) <= 0.6 ? "Em regime estacionário" : (errVal > 0 ? "Acima do alvo (resfriando)" : "Abaixo do alvo");
 
       $("kpiCooler").textContent = `${d.cooler} %`;
+      const rpm = Number(d.rpm || 0);
+      const fanStall = (sens & WARN_FAN_STALL) !== 0;
+      $("kpiRpm").textContent = `${rpm} rpm` + (currentSimFlag(d) ? " (estimado no modo SIM)" : "");
+      const fanEl = $("fanAlert");
+      if (fanStall) {
+        fanEl.innerHTML = `<strong>Cooler parado: comandado em ${d.cooler}%, mas o tacômetro marca ${rpm} rpm.</strong>Verifique os 12 V do CH2, o fio amarelo (tacômetro, D9) e se a hélice está livre. A lâmpada continua aquecendo: a proteção de sobretemperatura (75 °C) segue ativa.`;
+        fanEl.style.display = "block";
+        setBadge("badgeFan", "err", "Cooler: PARADO");
+      } else {
+        fanEl.style.display = "none";
+        setBadge("badgeFan", "ok", rpm > 0 ? `Cooler: ${rpm} rpm` : "Cooler: desligado");
+      }
       $("barCooler").style.width = `${Math.min(100, Math.max(0, d.cooler))}%`;
 
 

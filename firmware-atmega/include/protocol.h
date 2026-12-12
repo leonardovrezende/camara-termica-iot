@@ -42,7 +42,8 @@ void    proto_format_telemetry(char *buf,
                                uint8_t fault,
                                float t1_c,
                                float t2_c,
-                               uint8_t sens_flags);
+                               uint8_t warn_flags,
+                               uint16_t fan_rpm);
 void    proto_format_ack(char *buf, uint8_t buf_size, const char *tag);
 void    proto_format_err(char *buf, uint8_t buf_size, const char *reason);
 

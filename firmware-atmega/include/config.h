@@ -27,9 +27,13 @@
  *
  * Atuador (PWM por hardware, zero conflito de timers):
  *   Timer0    : Tick 1 ms (Time-Triggered Scheduler)
- *   Timer1    : livre (sem servo/damper nesta versão)
- *   Timer2    : Phase-Correct PWM ~245 Hz (prescaler 128, seguro p/ TIP122 + 1N4007)
- *     PB3 (D11) / OC2A : Cooler 12V via TIP122 (base com 1k) + 1N4007
+ *   Timer1    : Phase-Correct PWM 25 kHz (modo 11, TOP = OCR1A = 320, prescaler 1),
+ *               padrão de cooler de 4 fios
+ *     PB2 (D10) / OC1B   : fio azul (PWM) do cooler Delta QUR0812SH, via 1k em série
+ *     PB1 (D9)  / PCINT1 : fio amarelo (tacômetro, coletor aberto, 2 pulsos/volta), via 1k em
+ *                          série, com o pull-up interno do ATmega
+ *   Timer2    : livre
+ *   O fio vermelho do cooler fica direto nos +12 V (CH2) e o preto no GND comum.
  *
  * Carga térmica: lâmpada halógena sempre ligada em outro canal da fonte DC
  * (não é controlada pelo ATmega).
@@ -39,7 +43,7 @@
  *   PC2 (A2)  : LM35 2 (ADC2), lado a lado com o LM35 1 (redundância, ver sensor_fusion.h)
  *   PC1 (A1)  : Fim de curso KW4-3Z-3 (INPUT_PULLUP, ativo em LOW = porta aberta)
  *
- * Livres: PB1 (D9), PB2 (D10), PC3 (A3), PC4 (A4/SDA), PC5 (A5/SCL)
+ * Livres: PB3 (D11), PC3 (A3), PC4 (A4/SDA), PC5 (A5/SCL)
  * ============================================================================ */
 
 /* Comunicação UART */
@@ -92,6 +96,13 @@
 
 /* Cooler: duty mínimo efetivo para vencer inércia (0% desliga) */
 #define COOLER_MIN_RUN_PCT  20U
+#define COOLER_PWM_TOP      320U   /* 16 MHz / (2 x 320) = 25 kHz */
+
+/* Monitor do tacômetro (avaliado a cada 1 s) */
+#define FAN_PERIOD_MS          1000U
+#define FAN_STALL_MIN_CMD_PCT  30U    /* só cobra rotação com comando >= 30% */
+#define FAN_STALL_RPM          300U   /* abaixo disso, considerado parado */
+#define FAN_STALL_SECONDS      3U     /* tempo de partida tolerado */
 
 /* Segurança térmica (avaliada a cada ciclo de controle de 100 ms).
  * LM35 no circuito básico só mede de +2 C a +110 C (saturação com Vref 1,1 V):

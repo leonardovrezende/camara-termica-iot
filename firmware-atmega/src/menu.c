@@ -2,6 +2,7 @@
 #include "config.h"
 #include "safety.h"
 #include "sensor_fusion.h"
+#include "fan_monitor.h"
 #include <string.h>
 
 static void pad16(char out[17]) {
@@ -160,16 +161,20 @@ void menu_format_lines(const menu_state_t *m,
                 put_str(line1, 0, "!! SOBRETEMP !! ");
                 break;
             }
+            if (tel->warn & WARN_FAN_STALL) {
+                put_str(line1, 0, "!! COOLER PARADO");
+                break;
+            }
             /* Avisos da redundância (controle segue com o sensor válido / mais quente) */
-            if (tel->sens & FUSION_S1_FAIL) {
+            if (tel->warn & FUSION_S1_FAIL) {
                 put_str(line1, 0, "!! LM35 1 FALHOU");
                 break;
             }
-            if (tel->sens & FUSION_S2_FAIL) {
+            if (tel->warn & FUSION_S2_FAIL) {
                 put_str(line1, 0, "!! LM35 2 FALHOU");
                 break;
             }
-            if (tel->sens & FUSION_DIVERGE) {
+            if (tel->warn & FUSION_DIVERGE) {
                 put_str(line1, 0, "!! LM35 DIVERG !");
                 break;
             }
@@ -186,7 +191,7 @@ void menu_format_lines(const menu_state_t *m,
             p0 = put_fixed(line0, p0, tel->t1_c, 1, false);
             p0 = put_str(line0, p0, " 2:");
             p0 = put_fixed(line0, p0, tel->t2_c, 1, false);
-            uint8_t failed = tel->sens & (FUSION_S1_FAIL | FUSION_S2_FAIL);
+            uint8_t failed = tel->warn & (FUSION_S1_FAIL | FUSION_S2_FAIL);
             if (failed == (FUSION_S1_FAIL | FUSION_S2_FAIL)) {
                 put_str(line1, 0, "LM35 1 e 2 FALHA");
             } else if (failed == FUSION_S1_FAIL) {
@@ -198,7 +203,7 @@ void menu_format_lines(const menu_state_t *m,
                 if (diff < 0.0f) diff = -diff;
                 p1 = put_str(line1, p1, "dif:");
                 p1 = put_fixed(line1, p1, diff, 1, false);
-                p1 = put_str(line1, p1, (tel->sens & FUSION_DIVERGE) ? "C DIVERG" : "C OK");
+                p1 = put_str(line1, p1, (tel->warn & FUSION_DIVERGE) ? "C DIVERG" : "C OK");
             }
             break;
         }

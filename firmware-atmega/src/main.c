@@ -18,6 +18,7 @@
 #include "plant_sim.h"
 #include "safety.h"
 #include "sensor_fusion.h"
+#include "fan_monitor.h"
 
 /* Estado global do sistema */
 static pid_ctrl_t   g_pid;
@@ -25,11 +26,14 @@ static menu_state_t g_menu;
 static plant_sim_t  g_sim;
 static safety_state_t g_safety;
 static fusion_state_t g_fusion;
+static fan_monitor_t  g_fan;
 
 static float   g_temp_c       = 25.0f;  /* temperatura conjunta (PID e segurança) */
 static float   g_t1_c         = 25.0f;  /* LM35 1 (A0) */
 static float   g_t2_c         = 25.0f;  /* LM35 2 (A2) */
 static float   g_sim_skew     = 0.0f;   /* SET,SKEW: desvio do LM35 2 no modo SIM */
+static uint16_t g_fan_rpm     = 0U;     /* tacômetro do cooler, atualizado a cada 1 s */
+static uint8_t  g_fan_warn    = 0U;     /* WARN_FAN_STALL ou 0 */
 static bool    g_sim_mode     = (DEFAULT_SIM_MODE != 0U);
 static bool    g_sim_door     = false;
 static bool    g_door_open    = false;
@@ -57,7 +61,8 @@ static void send_telemetry_frame(void) {
                            (uint8_t)g_safety.fault,
                            g_t1_c,
                            g_t2_c,
-                           fusion_flags(&g_fusion));
+                           (uint8_t)(fusion_flags(&g_fusion) | g_fan_warn),
+                           g_fan_rpm);
     uart_puts(tx);
 }
 
@@ -137,12 +142,26 @@ static void task_lcd(void) {
     tel.fault      = (uint8_t)g_safety.fault;
     tel.t1_c       = g_t1_c;
     tel.t2_c       = g_t2_c;
-    tel.sens       = fusion_flags(&g_fusion);
+    tel.warn       = (uint8_t)(fusion_flags(&g_fusion) | g_fan_warn);
+    tel.fan_rpm    = g_fan_rpm;
 
     menu_format_lines(&g_menu, &g_pid, &tel, line0, line1);
     lcd_print_line(0U, line0);
     lcd_print_line(1U, line1);
     g_menu.dirty = false;
+}
+
+/* Tarefa 1 s: rotação do cooler pelo tacômetro e detecção de cooler parado.
+ * No modo SIM não há cooler real: a rotação é estimada a partir do comando. */
+static void task_fan(void) {
+    uint16_t pulses = actuators_take_tach_pulses();
+    uint8_t  cmd    = actuators_get_cooler_pct();
+    if (g_sim_mode) {
+        g_fan_rpm = (cmd == 0U) ? 0U : (uint16_t)(1200U + 36U * cmd);
+    } else {
+        g_fan_rpm = fan_rpm_from_pulses(pulses, FAN_PERIOD_MS);
+    }
+    g_fan_warn = fan_monitor_update(&g_fan, cmd, g_fan_rpm);
 }
 
 /* Tarefa 500 ms (2 Hz): envio periódico de telemetria para o ESP32 */
@@ -214,6 +233,7 @@ static void process_uart_commands(void) {
                 pid_reset(&g_pid);
                 safety_init(&g_safety);
                 fusion_init(&g_fusion);
+                fan_monitor_init(&g_fan);
                 proto_format_ack(tx_resp, (uint8_t)sizeof(tx_resp), "SIM");
                 uart_puts(tx_resp);
                 g_send_now = true;
@@ -289,6 +309,7 @@ int main(void) {
     plant_sim_init(&g_sim, 25.0f);
     safety_init(&g_safety);
     fusion_init(&g_fusion);
+    fan_monitor_init(&g_fan);
     menu_init(&g_menu);
 
     /* 3. Time-Triggered Scheduler (Timer0 = 1 ms) — fases defasadas para evitar picos */
@@ -297,6 +318,7 @@ int main(void) {
     scheduler_add(task_control,   PID_PERIOD_MS,       5U);
     scheduler_add(task_lcd,       LCD_PERIOD_MS,      15U);
     scheduler_add(task_telemetry, TELEMETRY_PERIOD_MS, 25U);
+    scheduler_add(task_fan,       FAN_PERIOD_MS,      45U);
 
     sei();
 

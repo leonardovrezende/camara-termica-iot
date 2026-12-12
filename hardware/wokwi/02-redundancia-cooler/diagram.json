@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "author": "Camara Termica IoT - Etapa 02: dois LM35 (redundancia) + cooler com TIP122",
+  "author": "Camara Termica IoT - Etapa 02: dois LM35 (redundancia) + cooler Delta 4 fios (PWM 25 kHz + tacometro)",
   "editor": "wokwi",
   "parts": [
     {
@@ -79,40 +79,12 @@
       }
     },
     {
-      "type": "wokwi-resistor",
-      "id": "r_base",
-      "top": 110,
-      "left": 540,
-      "attrs": {
-        "value": "1000"
-      }
-    },
-    {
-      "type": "wokwi-led",
-      "id": "led_cooler",
-      "top": 80,
-      "left": 620,
-      "attrs": {
-        "color": "blue",
-        "label": "cooler (PWM D11)"
-      }
-    },
-    {
       "type": "wokwi-text",
       "id": "t_fonte",
       "top": -150,
       "left": -20,
       "attrs": {
-        "text": "Uno e ESP32 na USB do computador.\nUno 5V -> trilho + de baixo (bp): LM35s.\nESP32 sem 5V: so GND, P16 e P17.\nCH2 = 12,0 V / ~0,5 A -> trilho + de cima\n(tp), so para o cooler. GND comum: tn<->bn.\nCH1 = lampada 60 W, sem GND comum."
-      }
-    },
-    {
-      "type": "wokwi-text",
-      "id": "t_cool",
-      "top": 160,
-      "left": 540,
-      "attrs": {
-        "text": "O Wokwi nao tem TIP122, 1N4007 nem cooler:\no LED azul mostra o PWM do D11.\nMontagem real (ver montagem.svg):\nD11 -> 1k -> base; emissor -> GND;\ncoletor -> cooler(-) e anodo do 1N4007;\ncooler(+) e catodo (faixa) -> +12 V."
+        "text": "Uno e ESP32 na USB do computador.\nUno 5V -> trilho + de baixo (bp): LM35s.\nESP32 sem 5V: so GND, P16 e P17.\nCH2 = 12,0 V / ~0,8 A -> trilho + de cima\n(tp), so para o cooler. GND comum: tn<->bn.\nCH1 = lampada 60 W, sem GND comum."
       }
     },
     {
@@ -122,6 +94,43 @@
       "left": 470,
       "attrs": {
         "text": "LM35 1 -> A0 e LM35 2 -> A2, lado a lado.\nAjuste a temperatura de cada chip para ver\no aviso de divergencia (> 2 C por 1 s).\nCapacitores de 100 nF so no montagem.svg."
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_pwm",
+      "top": 110,
+      "left": 540,
+      "attrs": {
+        "value": "1000"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r_tach",
+      "top": 90,
+      "left": 520,
+      "attrs": {
+        "value": "1000"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "led_cooler",
+      "top": 80,
+      "left": 640,
+      "attrs": {
+        "color": "blue",
+        "label": "PWM do cooler (D10)"
+      }
+    },
+    {
+      "type": "wokwi-text",
+      "id": "t_cool",
+      "top": 170,
+      "left": 540,
+      "attrs": {
+        "text": "Cooler Delta QUR0812SH (4 fios) nao existe no Wokwi:\no LED azul mostra o PWM de 25 kHz no D10.\nSem tacometro na simulacao: com o cooler >= 30%\no aviso COOLER PARADO aparece apos 3 s.\nMontagem real (montagem.svg), conector Dell 5 pinos:\n1 amarelo -> 1k -> D9 | 2 vermelho -> +12 V\n3 preto -> GND | 4 azul -> 1k -> D10 | 5 vazio"
       }
     }
   ],
@@ -277,42 +286,6 @@
       []
     ],
     [
-      "uno:11",
-      "bb1:24b.j",
-      "cyan",
-      []
-    ],
-    [
-      "r_base:1",
-      "bb1:24b.h",
-      "cyan",
-      []
-    ],
-    [
-      "r_base:2",
-      "bb1:27b.h",
-      "cyan",
-      []
-    ],
-    [
-      "led_cooler:A",
-      "bb1:27b.g",
-      "cyan",
-      []
-    ],
-    [
-      "led_cooler:C",
-      "bb1:29b.g",
-      "black",
-      []
-    ],
-    [
-      "bb1:29b.j",
-      "bb1:bn.23",
-      "black",
-      []
-    ],
-    [
       "uno:5V",
       "bb1:bp.1",
       "red",
@@ -331,8 +304,56 @@
       []
     ],
     [
+      "uno:10",
+      "bb1:24b.j",
+      "cyan",
+      []
+    ],
+    [
+      "r_pwm:1",
+      "bb1:24b.h",
+      "cyan",
+      []
+    ],
+    [
+      "r_pwm:2",
+      "bb1:30b.h",
+      "cyan",
+      []
+    ],
+    [
+      "led_cooler:A",
+      "bb1:30b.g",
+      "cyan",
+      []
+    ],
+    [
+      "led_cooler:C",
+      "bb1:bn.24",
+      "black",
+      []
+    ],
+    [
+      "uno:9",
+      "bb1:25b.j",
+      "gold",
+      []
+    ],
+    [
+      "r_tach:1",
+      "bb1:25b.f",
+      "gold",
+      []
+    ],
+    [
+      "r_tach:2",
+      "bb1:27b.f",
+      "gold",
+      []
+    ],
+    [
       "esp:GND.1",
-      "bb1:bn.25",
+      "bb1:tn.24",
       "black",
       []
     ]

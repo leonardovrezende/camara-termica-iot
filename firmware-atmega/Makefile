@@ -30,7 +30,8 @@ SRCS     := src/main.c \
             src/protocol.c \
             src/plant_sim.c \
             src/safety.c \
-            src/sensor_fusion.c
+            src/sensor_fusion.c \
+            src/fan_monitor.c
 
 OBJS     := $(patsubst src/%.c,$(BUILD)/%.o,$(SRCS))
 
@@ -58,7 +59,7 @@ flash: $(TARGET).hex
 
 test: | $(BUILD)
 	gcc -std=c11 -Wall -Wextra -Iinclude \
-	    tests/test_core.c src/pid.c src/protocol.c src/plant_sim.c src/menu.c src/safety.c src/sensor_fusion.c \
+	    tests/test_core.c src/pid.c src/protocol.c src/plant_sim.c src/menu.c src/safety.c src/sensor_fusion.c src/fan_monitor.c \
 	    -o $(BUILD)/test_core -lm
 	./$(BUILD)/test_core
 

@@ -32,7 +32,8 @@ typedef struct {
     uint8_t fault;      /* safety_fault_t (0 = OK) */
     float   t1_c;       /* LM35 1 (A0) */
     float   t2_c;       /* LM35 2 (A2) */
-    uint8_t sens;       /* bits FUSION_* de sensor_fusion.h */
+    uint8_t warn;       /* bits FUSION_* (sensor_fusion.h) e WARN_FAN_STALL (fan_monitor.h) */
+    uint16_t fan_rpm;   /* rotação medida pelo tacômetro */
 } menu_telemetry_t;
 
 void menu_init(menu_state_t *m);
