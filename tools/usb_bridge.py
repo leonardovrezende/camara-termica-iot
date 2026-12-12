@@ -73,13 +73,17 @@ def atmega_to_esp(
                     if verbose or (now - last_print) >= 2.0:
                         last_print = now
                         f = line.split("*")[0].split(",")
-                        if len(f) >= 14:
+                        if len(f) >= 17:
+                            sens = int(f[16]) if f[16].isdigit() else 0
+                            avisos = [a for b, a in ((1, "LM35_1_FALHOU"), (2, "LM35_2_FALHOU"),
+                                                     (4, "LM35_DIVERG")) if sens & b]
                             print(
-                                f"[AVR->ESP] T={f[1]}C SP={f[2]}C E={f[3]} "
+                                f"[AVR->ESP] T={f[1]}C (LM35 1={f[14]} 2={f[15]}) SP={f[2]}C E={f[3]} "
                                 f"P={f[4]} I={f[5]} D={f[6]} "
                                 f"Cooler={f[7]}% Door={f[8]} "
                                 f"(Kp={f[9]} Ki={f[10]} Kd={f[11]} Sim={f[12]})"
-                                + (f" FAULT={f[13]}" if f[13] != "0" else ""),
+                                + (f" FAULT={f[13]}" if f[13] != "0" else "")
+                                + (" AVISO=" + ",".join(avisos) if avisos else ""),
                                 flush=True,
                             )
                 else:

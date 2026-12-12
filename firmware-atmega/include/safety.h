@@ -4,7 +4,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Códigos de falha (também enviados como 16º campo da telemetria) */
+/* Códigos de falha (também enviados como 14º campo da telemetria) */
 typedef enum {
     SAFETY_OK           = 0,
     SAFETY_SENSOR_FAULT = 1, /* LM35 fora da faixa física: aberto, em curto ou saturado */

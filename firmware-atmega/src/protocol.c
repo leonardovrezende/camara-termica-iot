@@ -132,6 +132,12 @@ bool proto_parse_command(const char *raw_line, proto_cmd_t *out) {
         out->type = PROTO_CMD_SET_DOOR;
         return true;
     }
+    if (strcmp(key, "SKEW") == 0) {
+        /* Desvio somado ao LM35 2 no modo SIM (testa o aviso de divergência) */
+        if (!parse_float_field(val, &out->val1)) return false;
+        out->type = PROTO_CMD_SET_SKEW;
+        return true;
+    }
     if (strcmp(key, "PID") == 0) {
         /* SET,PID,<kp>,<ki>,<kd>,<sp> */
         char *c1 = strchr(val, ',');
@@ -219,8 +225,12 @@ void proto_format_telemetry(char *buf,
                             uint8_t cooler_pct,
                             bool door_open,
                             bool sim_mode,
-                            uint8_t fault) {
-    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault*CS\n */
+                            uint8_t fault,
+                            float t1_c,
+                            float t2_c,
+                            uint8_t sens_flags) {
+    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,t1,t2,sens*CS\n
+     * temp = temperatura conjunta dos dois LM35 (a que o PID usa). */
     uint8_t pos = 0;
     pos = append_str(buf, pos, buf_size, "T,");
     pos = append_fixed2(buf, pos, buf_size, temp_c);
@@ -248,6 +258,12 @@ void proto_format_telemetry(char *buf,
     pos = append_uint(buf, pos, buf_size, sim_mode ? 1U : 0U);
     pos = append_char(buf, pos, buf_size, ',');
     pos = append_uint(buf, pos, buf_size, fault);
+    pos = append_char(buf, pos, buf_size, ',');
+    pos = append_fixed2(buf, pos, buf_size, t1_c);
+    pos = append_char(buf, pos, buf_size, ',');
+    pos = append_fixed2(buf, pos, buf_size, t2_c);
+    pos = append_char(buf, pos, buf_size, ',');
+    pos = append_uint(buf, pos, buf_size, sens_flags);
     finalize_frame(buf, pos, buf_size);
 }
 

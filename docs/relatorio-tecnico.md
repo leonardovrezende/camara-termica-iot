@@ -14,7 +14,7 @@ A planta usa uma caixa de MDF de aproximadamente 30 x 20 x 20 cm com porta artic
 
 ```mermaid
 flowchart LR
-    LM35["LM35 (A0 / ADC0)"] --> AVR["ATmega328P\nC bare metal\nPID + Scheduler 1 ms"]
+    LM35["2× LM35 lado a lado\n(A0 e A2, redundância)"] --> AVR["ATmega328P\nC bare metal\nPID + Scheduler 1 ms"]
     SW["Fim de curso KW4-3Z-3 (A1)"] --> AVR
     ENC["Encoder rotativo (D2, D3, D4)"] --> AVR
     AVR --> LCD["LCD 16x2 HD44780\n4 bits (D5-D8, D12, D13)"]
@@ -29,15 +29,15 @@ flowchart LR
 
 | Componente | Função no sistema | Interface / Alimentação |
 |---|---|---|
-| Arduino Uno (ATmega328P, 16 MHz) | Controlador PID bare metal e interface local | 5,0 V do canal de lógica da fonte DC (pino `5V`) |
-| ESP32 NodeMCU ESP-32S v1.1 (38 pinos) | Gateway UART para Wi-Fi e MQTT | 5 V no pino `5V` / 3,3 V lógico; UART2 em `P16`/`P17` |
-| LM35 | Sensor analógico de temperatura (10 mV/°C) | ADC0 (`A0`), Vref interna 1,1 V |
+| Arduino Uno (ATmega328P, 16 MHz) | Controlador PID bare metal e interface local | USB (etapa 02); pino `5V` alimenta os LM35 |
+| ESP32 NodeMCU ESP-32S v1.1 (38 pinos) | Gateway UART para Wi-Fi e MQTT | USB (etapa 02) / 3,3 V lógico; UART2 em `P16`/`P17` |
+| 2× LM35 (lado a lado) | Sensores analógicos de temperatura (10 mV/°C) com redundância | ADC0 (`A0`) e ADC2 (`A2`), Vref interna 1,1 V |
 | Chave fim de curso KW4-3Z-3 | Detecção de porta aberta | `A1` (`INPUT_PULLUP`), COM no GND e NC em `A1` |
 | Display LCD 1602A (HD44780) | Exibição de temperatura, erro e menu PID | 4 bits em `D5`..`D8`, `D12` (RS), `D13` (E) |
 | Encoder rotativo com botão | Navegação e sintonia local de Kp, Ki, Kd e Setpoint | `D2` (`INT0`), `D3` (`INT1`), `D4` (botão) |
 | Cooler DC 12 V | Carga indutiva controlada (exaustor) | 12 V chaveado por TIP122 + diodo 1N4007 (`D11`) |
 | Lâmpada halógena 60 W | Carga térmica constante (perturbação, fora da malha) | Canal próprio da fonte DC (30,7 V, ~0,23 A) |
-| Fonte DC de bancada multicanal | Canal da lâmpada; canal de lógica em 5,0 V (limite ~1 A) para Uno, ESP32 e LM35 | Lógica com GND comum na protoboard |
+| Fonte DC de bancada multicanal | CH1: lâmpada; CH2: 12,0 V (limite ~0,5 A) para o cooler | CH2 com GND comum à lógica na protoboard |
 
 ### Cuidados de interface elétrica
 
@@ -78,16 +78,17 @@ Quando a chave fim de curso indica porta aberta, o evento é registrado no LCD e
 
 ### ATmega328P (`firmware-atmega/`)
 
-Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Arduino, ocupando 14.568 bytes de flash (44,5%) e 1.015 bytes de SRAM (49,6%). Os módulos ficam separados em `src/` e `include/`:
+Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Arduino, ocupando 16.068 bytes de flash (49,0%) e 1.133 bytes de SRAM (55,3%). Os módulos ficam separados em `src/` e `include/`:
 
 - `scheduler.c`: base de tempo de 1 ms no Timer0 e despacho cooperativo.
-- `adc.c`: configuração do ADC0 com referência interna de 1,1 V (resolução de ~0,107 °C/step no LM35) e média de 16 leituras.
+- `adc.c`: configuração do ADC com referência interna de 1,1 V (resolução de ~0,107 °C/step no LM35) e média de 16 leituras por canal (`A0` e `A2`), descartando a primeira conversão após cada troca de canal do multiplexador.
+- `sensor_fusion.c`: redundância na entrada. Com os dois LM35 válidos, a temperatura de controle é a média; se divergirem mais de 2 °C por 1 s (histerese de retorno em 1,5 °C), usa-se a maior leitura, que é o lado seguro, pois a lâmpada não é desligável; um sensor fora de 5–105 °C sai da conta imediatamente e é declarado falho após 300 ms. Os avisos seguem como bits no 17º campo da telemetria (`sens`), e só a falha dos dois aciona a falha de sensor da supervisão.
 - `actuators.c`: Timer2 em Phase-Correct PWM ~245 Hz (`OC2A`) para o cooler. O Timer1 fica livre.
 - `encoder.c`: decodificação em quadratura via `INT0` e `INT1` usando tabela Gray code de 16 estados, imune a bounce mecânico.
 - `lcd.c` e `menu.c`: driver HD44780 em 4 bits com cache de linha e menu rotativo para telas de status, termos P/I/D e edição de Setpoint, Kp, Ki, Kd e modo de simulação. Pressão longa no botão salva a configuração na EEPROM.
 - `eeprom_cfg.c`: gravação de ganhos e setpoint na EEPROM interna com palavra mágica (`0xCA3A`) e checksum XOR.
 - `uart.c` e `protocol.c`: USART0 a 38400 bps (`U2X0 = 1`, erro de 0,16% a 16 MHz) com buffers circulares em interrupção e frames ASCII com checksum XOR no formato `*XX`.
-- `safety.c`: supervisão de segurança independente do PID. Leituras fora da faixa física do LM35 (< 5 °C ou > 105 °C) por 300 ms indicam sensor aberto, em curto ou saturado (com pull-down de 100 kΩ em `A0`, fio solto lê 0 V). Temperatura ≥ 75 °C por 300 ms indica sobretemperatura, liberada abaixo de 70 °C. Em ambos os casos o PID fica em espera e o cooler vai a 100%. O código de falha segue como 16º campo da telemetria, e um watchdog de 500 ms reinicia o chip se o laço principal travar.
+- `safety.c`: supervisão de segurança independente do PID. Leituras fora da faixa física do LM35 (< 5 °C ou > 105 °C) por 300 ms indicam sensor aberto, em curto ou saturado (com pull-down de 100 kΩ em `A0`, fio solto lê 0 V). Temperatura ≥ 75 °C por 300 ms indica sobretemperatura, liberada abaixo de 70 °C. Em ambos os casos o PID fica em espera e o cooler vai a 100%. O código de falha segue como 14º campo da telemetria, e um watchdog de 500 ms reinicia o chip se o laço principal travar.
 - `plant_sim.c`: modelo térmico de 1ª ordem com a lâmpada sempre ligada (cooler desligado: ~46 °C; cooler a 100%: ~28 °C, com ambiente de 25 °C) selecionável em tempo real (`SIM=1`) para validar a malha fechada na bancada antes da montagem da maquete.
 
 ### ESP32 (`firmware-esp32/camara_esp32/`)
@@ -98,13 +99,13 @@ As credenciais de Wi-Fi e o endereço do broker ficam gravados na NVS via `Prefe
 
 ### Interface gráfica em nuvem (`docs/index.html`)
 
-O dashboard é uma página HTML/JS única que conecta direto ao broker MQTT por WebSocket seguro (`wss://broker.emqx.io:8084/mqtt`) usando MQTT.js e Chart.js. Exibe em tempo real a temperatura, o estado da porta, o erro do controlador, os três termos do PID (`Kp*e`, `Ki*integral(e)`, `Kd*de/dt`), a saída do cooler, o estado de segurança e os campos para alterar Setpoint, `Kp`, `Ki` e `Kd` diretamente da página.
+O dashboard é uma página HTML/JS única que conecta direto ao broker MQTT por WebSocket seguro (`wss://broker.emqx.io:8084/mqtt`) usando MQTT.js e Chart.js. Exibe em tempo real a temperatura conjunta, as leituras individuais dos dois LM35 em um gráfico próprio com a diferença entre eles (com aviso destacado quando divergem ou quando um falha), o estado da porta, o erro do controlador, os três termos do PID (`Kp*e`, `Ki*integral(e)`, `Kd*de/dt`), a saída do cooler, o estado de segurança e os campos para alterar Setpoint, `Kp`, `Ki` e `Kd` diretamente da página.
 
 ## 5. Testes realizados e conclusões
 
 ### Testes unitários (host)
 
-A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c` e `menu.c`) foi compilada com `gcc` e validada por nove suítes em `firmware-atmega/tests/test_core.c`:
+A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c`, `menu.c`, `safety.c` e `sensor_fusion.c`) foi compilada com `gcc` e validada por doze suítes em `firmware-atmega/tests/test_core.c`:
 
 1. Direção de atuação e cálculo dos termos P, I e D no resfriamento.
 2. Bloqueio de windup integral sob saturação prolongada em 100%.
@@ -115,8 +116,11 @@ A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c` e 
 7. Sobretemperatura com histerese (dispara em 75 °C, libera em 70 °C).
 8. Comando final do cooler: saída do PID limitada a 0–100% e ventilação máxima com qualquer falha.
 9. Planta simulada com a lâmpada sempre ligada: aquece sem cooler, resfria perto do ambiente com cooler a 100% e perde mais calor com a porta aberta.
+10. Fusão dos dois LM35: média, exclusão imediata de leitura fora da faixa, declaração de falha após 300 ms e retorno só após 1 s válido.
+11. Divergência entre os LM35: aviso após 1 s acima de 2 °C, uso da maior leitura, histerese de retorno e imunidade a ruído isolado.
+12. Falha dos dois LM35 levando à falha de sensor da supervisão (cooler a 100%), e operação normal com um único sensor válido.
 
-O firmware completo (`.elf`) também foi executado no emulador `simavr` com tensões injetadas em `ADC0`: 300 mV (29,97 °C, operação normal), 0 V (`fault=1` em menos de 1 s), retorno a 300 mV (recuperação após 1 s), 800 mV (`fault=2`) e 690 mV (liberação pela histerese), sem nenhum reset do watchdog ao longo de 12 s simulados.
+O firmware completo (`.elf`) também foi executado no emulador `simavr` com tensões injetadas em `ADC0`: 300 mV (29,97 °C, operação normal), 0 V (`fault=1` em menos de 1 s), retorno a 300 mV (recuperação após 1 s), 800 mV (`fault=2`) e 690 mV (liberação pela histerese), sem nenhum reset do watchdog ao longo de 12 s simulados. Com dois sensores, um segundo cenário injetou tensões independentes em `ADC0` e `ADC2`: 300/304 mV (média de 30,13 °C), 300/350 mV (aviso de divergência após 1 s e controle pela maior leitura, 34,91 °C), 300/0 mV (LM35 2 falho, controle só pelo LM35 1), 0/0 mV (`fault=1` com cooler a 100% já no primeiro ciclo) e retorno a 300/302 mV (recuperação).
 
 ### Testes de integração no hardware real (bancada sem maquete)
 

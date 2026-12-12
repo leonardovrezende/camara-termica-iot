@@ -9,7 +9,7 @@
 ## 1. Arquitetura do Sistema
 
 ```text
-  [LM35 + Fim de Curso] ──► [ATmega328P (C bare metal)] ──► [Cooler 12V (TIP122)]
+  [2× LM35 + Fim de Curso] ──► [ATmega328P (C bare metal)] ──► [Cooler 12V (TIP122)]
   [Lâmpada halógena sempre ligada (carga térmica, fora da malha)]
   [LCD 16×2 + Encoder ] ◄──►   Time-Triggered (1 ms)
                                       │ UART 38400 bps (NMEA *CS)
@@ -48,7 +48,8 @@
 | **D11** | `PB3` | Base TIP122 (via 1 kΩ) | `OC2A`, PWM ~245 Hz para Cooler 12 V |
 | **D12** | `PB4` | LCD RS | Seleção comando/dado |
 | **D13** | `PB5` | LCD E | Enable |
-| **A0** | `PC0` | LM35 (`Vout`) | `ADC0` com referência interna `1,1 V` (0 a 110 °C, média 16×). Pull-down de `100 kΩ` para o GND (fio solto → `FALHA LM35`) |
+| **A0** | `PC0` | LM35 1 (`Vout`) | `ADC0` com referência interna `1,1 V` (0 a 110 °C, média 16×). Pull-down de `100 kΩ` para o GND (fio solto → LM35 falho) |
+| **A2** | `PC2` | LM35 2 (`Vout`) | `ADC2`, lado a lado com o LM35 1 (redundância). Mesmo pull-down de `100 kΩ` |
 | **A1** | `PC1` | Fim de curso KW4-3Z-3 | `INPUT_PULLUP`; ligar **COM → GND** e **NC → A1** (porta aberta = LOW) |
 | **A4/A5** | `PC4/PC5` | Livres (I2C) | Reservados caso se adote mochila I2C no LCD |
 
@@ -70,7 +71,7 @@
    - **Canal da lâmpada:** a lâmpada halógena de 60 W fica sempre ligada e fora do controle do ATmega. Na bancada, com 30,7 V, ela puxou cerca de 0,23 A (~7 W). Esse canal **não** precisa de GND comum com as placas.
    - **Canal da lógica (5,0 V):** ajuste a tensão para **5,00 V** e o limite de corrente para **~1 A** com o canal desligado das placas, e só então conecte. Esse canal alimenta o Uno (pino `5V`), o ESP32 (pino `VIN`/`5V`) e o LM35 pelos barramentos da protoboard. Detalhes e ressalvas sobre USB em `hardware/wokwi/01-medicao-temperatura/README.md`.
 2. **Divisor resistivo na UART (obrigatório):** `D1 (TX Uno)` → `1 kΩ` → nó (`P16`/RX2 do ESP32) → `2 kΩ` → `GND`. Nunca ligue 5 V direto no GPIO do ESP32.
-3. **Cooler 12 V + TIP122 + 1N4007** (etapa futura):
+3. **Cooler 12 V + TIP122 + 1N4007** (etapa 02, ver `hardware/wokwi/02-redundancia-cooler/README.md`):
    - Pinagem frontal do TIP122: **1 = Base**, **2 = Coletor**, **3 = Emissor**.
    - `D11` → `1 kΩ` → Base (1); Emissor (3) → `GND`; Coletor (2) → negativo do cooler; positivo do cooler → `+12 V`.
    - **Diodo 1N4007** em antiparalelo nos terminais do cooler (faixa/cátodo no `+12 V`, ânodo no Coletor do TIP122).
@@ -105,6 +106,7 @@ arduino-cli upload  --fqbn esp32:esp32:esp32 -p /dev/ttyACM1 firmware-esp32/cama
 ### Montagem por etapas (Wokwi)
 Cada etapa da montagem tem uma vista de montagem (`montagem.svg`, com fonte, protoboard e tensões), um `diagram.json` do Wokwi, a tabela de ligações e o roteiro de teste em `hardware/wokwi/`:
 - [`01-medicao-temperatura`](hardware/wokwi/01-medicao-temperatura/README.md): Uno + ESP32 + LM35.
+- [`02-redundancia-cooler`](hardware/wokwi/02-redundancia-cooler/README.md): segundo LM35 (redundância) + cooler 12 V com TIP122, placas na USB e CH2 em 12 V.
 
 ### Configurar Wi-Fi do ESP32 (sem recompilar)
 Pela serial USB (`115200 bps`) ou pelo terminal do `usb_bridge.py`:
@@ -127,11 +129,13 @@ Em seguida, abra `docs/index.html` no navegador, acesse o link publicado em `htt
 Frames ASCII terminados em `\n` com checksum XOR opcional em entrada manual e obrigatório na saída (`*XX`):
 
 - **Telemetria (ATmega → ESP32, 2 Hz):**
-  `T,<temp>,<sp>,<err>,<P>,<I>,<D>,<cooler%>,<door>,<kp>,<ki>,<kd>,<sim>,<fault>*CS`
-  - `fault`: `0` = OK, `1` = falha do LM35 (leitura < 5 °C ou > 105 °C por 300 ms), `2` = sobretemperatura (≥ 75 °C por 300 ms, libera ≤ 70 °C). Com falha ativa: cooler 100% e PID em espera.
+  `T,<temp>,<sp>,<err>,<P>,<I>,<D>,<cooler%>,<door>,<kp>,<ki>,<kd>,<sim>,<fault>,<t1>,<t2>,<sens>*CS`
+  - `temp`: temperatura conjunta dos dois LM35, a que o PID e a segurança usam (média; a maior leitura se divergirem > 2 °C por 1 s; só a válida se uma falhar; `-99.00` se as duas falharem). `t1`/`t2`: leituras de `A0`/`A2`.
+  - `sens`: bits `1` = LM35 1 falhou, `2` = LM35 2 falhou, `4` = leituras divergentes. É aviso, não falha: o sistema segue controlando.
+  - `fault`: `0` = OK, `1` = falha de sensor (os dois LM35 fora de 5–105 °C; cooler a 100% na hora), `2` = sobretemperatura (≥ 75 °C por 300 ms, libera ≤ 70 °C). Com falha ativa: cooler 100% e PID em espera.
 - **Boot:** `ACK,BOOT_OK` (ou `ACK,BOOT_WDT` se o reset veio do watchdog de 500 ms e o bootloader preservou o `MCUSR`). O modo simulação/real no boot vem só do build (`SIM=0/1`), nunca da EEPROM.
 - **Comandos (ESP32 → ATmega):**
   - `SET,PID,<kp>,<ki>,<kd>,<sp>*CS`
   - `SET,KP,<v>*CS` · `SET,KI,<v>*CS` · `SET,KD,<v>*CS` · `SET,SP,<v>*CS`
-  - `SET,SIM,<0|1>*CS` · `SET,DOOR,<0|1>*CS` (porta simulada, só no modo SIM)
+  - `SET,SIM,<0|1>*CS` · `SET,DOOR,<0|1>*CS` (porta simulada, só no modo SIM) · `SET,SKEW,<°C>*CS` (desvio somado ao LM35 2 no modo SIM, para testar o aviso de divergência; zera ao trocar de modo)
   - `RESET_I*CS` · `SAVE*CS` · `PING*CS`

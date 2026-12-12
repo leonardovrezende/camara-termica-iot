@@ -35,10 +35,11 @@
  * (não é controlada pelo ATmega).
  *
  * Sensores:
- *   PC0 (A0)  : LM35 (ADC0, Vref interno 1.1 V -> 0..110 C, ~0.107 C/step)
+ *   PC0 (A0)  : LM35 1 (ADC0, Vref interno 1.1 V -> 0..110 C, ~0.107 C/step)
+ *   PC2 (A2)  : LM35 2 (ADC2), lado a lado com o LM35 1 (redundância, ver sensor_fusion.h)
  *   PC1 (A1)  : Fim de curso KW4-3Z-3 (INPUT_PULLUP, ativo em LOW = porta aberta)
  *
- * Livres: PB1 (D9), PB2 (D10), PC2 (A2), PC3 (A3), PC4 (A4/SDA), PC5 (A5/SCL)
+ * Livres: PB1 (D9), PB2 (D10), PC3 (A3), PC4 (A4/SDA), PC5 (A5/SCL)
  * ============================================================================ */
 
 /* Comunicação UART */
@@ -76,6 +77,16 @@
 /* Calibração do ADC com Vref interno de 1.1 V (ajustável por unidade de chip) */
 #define ADC_VREF_MV         1100.0f
 
+/* Canais ADC dos dois LM35 */
+#define LM35_1_ADC_CH       0U   /* A0 */
+#define LM35_2_ADC_CH       2U   /* A2 */
+
+/* Redundância dos LM35 (lado a lado). Precisão típica do LM35: ±0,5 a ±1 C cada,
+ * então até 2 C de diferença é normal; acima disso por 1 s, aviso de divergência. */
+#define FUSION_DIVERGE_C        2.0f
+#define FUSION_DIVERGE_CLEAR_C  1.5f   /* histerese de retorno */
+#define FUSION_DIVERGE_SAMPLES  10U    /* 10 x 100 ms = 1 s */
+
 /* Planta simulada (SIM=1): aquecimento da lâmpada sempre ligada, em degC/s */
 #define SIM_LAMP_HEAT_RATE  0.84f
 
@@ -87,7 +98,7 @@
  * leituras fora de [SENSOR_MIN, SENSOR_MAX] indicam sensor aberto, em curto ou saturado. */
 #define SAFETY_SENSOR_MIN_C      5.0f
 #define SAFETY_SENSOR_MAX_C      105.0f
-#define SAFETY_OVERTEMP_C        75.0f   /* desliga a lâmpada e força ventilação máxima */
+#define SAFETY_OVERTEMP_C        75.0f   /* força ventilação máxima (limite da caixa de MDF) */
 #define SAFETY_OVERTEMP_CLEAR_C  70.0f   /* histerese de retorno */
 #define SAFETY_FAULT_SAMPLES     3U      /* 300 ms de leituras ruins para disparar */
 #define SAFETY_RECOVER_SAMPLES   10U     /* 1 s de leituras válidas para liberar falha de sensor */

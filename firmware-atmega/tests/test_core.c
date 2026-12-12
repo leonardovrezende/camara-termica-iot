@@ -9,6 +9,7 @@
 #include "plant_sim.h"
 #include "menu.h"
 #include "safety.h"
+#include "sensor_fusion.h"
 
 static bool nearf(float a, float b, float tol) {
     return fabsf(a - b) <= tol;
@@ -111,8 +112,9 @@ static void test_protocol_checksum_and_parser(void) {
     pid_ctrl_t pid;
     pid_init(&pid, 12.0f, 0.8f, 4.0f, 30.0f);
     pid_compute(&pid, 32.5f, 0.1f);
-    char tel[112];
-    proto_format_telemetry(tel, (uint8_t)sizeof(tel), 32.5f, &pid, 45U, false, true, SAFETY_OK);
+    char tel[128];
+    proto_format_telemetry(tel, (uint8_t)sizeof(tel), 32.5f, &pid, 45U, false, true, SAFETY_OK,
+                           32.4f, 32.6f, 0U);
     assert(strncmp(tel, "T,32.50,30.00,2.50,", 19) == 0);
     assert(proto_verify_and_strip(tel));
 
@@ -120,23 +122,37 @@ static void test_protocol_checksum_and_parser(void) {
     pid.last_error = -0.001f;
     pid.term_p     = -0.002f;
     pid.term_d     = -0.004f;
-    proto_format_telemetry(tel, (uint8_t)sizeof(tel), 30.0f, &pid, 0U, false, true, SAFETY_OK);
+    proto_format_telemetry(tel, (uint8_t)sizeof(tel), 30.0f, &pid, 0U, false, true, SAFETY_OK,
+                           30.0f, 30.0f, 0U);
     assert(strstr(tel, "-0.00") == NULL);
 
-    /* Telemetria: T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault (14 campos) */
+    /* Telemetria: T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,t1,t2,sens (17 campos) */
     proto_format_telemetry(tel, (uint8_t)sizeof(tel), 80.0f, &pid, 100U, false, false,
-                           SAFETY_OVERTEMP);
+                           SAFETY_OVERTEMP, 79.10f, 81.25f, FUSION_DIVERGE);
     assert(proto_verify_and_strip(tel));
     int fields = 1;
     for (const char *c = tel; *c; c++) {
         if (*c == ',') fields++;
     }
-    assert(fields == 14);
+    assert(fields == 17);
     assert(strstr(tel, ",100,0,") != NULL); /* cooler, door */
+    assert(strstr(tel, ",2,79.10,81.25,4") != NULL); /* fault, t1, t2, sens */
+
+    /* Pior caso (valores longos e negativos) cabe no buffer de 128 bytes com checksum */
+    pid_init(&pid, 199.99f, 49.99f, 99.99f, 65.0f);
+    pid.last_error = -999.99f; pid.term_p = -9999.99f; pid.term_i = -9999.99f; pid.term_d = -9999.99f;
+    proto_format_telemetry(tel, (uint8_t)sizeof(tel), FUSION_INVALID_C, &pid, 100U, true, true,
+                           SAFETY_SENSOR_FAULT, -99.0f, -99.0f, FUSION_S1_FAIL | FUSION_S2_FAIL);
+    assert(strlen(tel) < sizeof(tel) - 1U);
+    assert(proto_verify_and_strip(tel));
 
     /* Lâmpada não é controlada pelo sistema: comando de carga térmica não existe mais */
     assert(!proto_parse_command("SET,HEAT,50", &cmd));
-    assert(tel[strlen(tel) - 1U] == '2');
+
+    /* SET,SKEW: desvio do LM35 2 no modo SIM (teste do aviso de divergência) */
+    assert(proto_parse_command("SET,SKEW,-3.5", &cmd));
+    assert(cmd.type == PROTO_CMD_SET_SKEW);
+    assert(nearf(cmd.val1, -3.5f, 0.001f));
 }
 
 static void test_menu_navigation_and_editing(void) {
@@ -150,8 +166,11 @@ static void test_menu_navigation_and_editing(void) {
     /* Não existe mais tela de carga térmica: depois de Kd vem o modo SIM */
     assert(MENU_SCREEN_EDIT_SIM == MENU_SCREEN_EDIT_KD + 1);
 
-    /* Gira 2 passos -> vai para EDIT_SP */
-    menu_handle_input(&m, 2, false, false, &pid, &sim);
+    /* Tela dos dois LM35 logo depois do status */
+    assert(MENU_SCREEN_SENSORS == MENU_SCREEN_STATUS + 1);
+
+    /* Gira 3 passos (status -> sensores -> termos PID -> EDIT_SP) */
+    menu_handle_input(&m, 3, false, false, &pid, &sim);
     assert(m.screen == MENU_SCREEN_EDIT_SP);
     assert(!m.editing);
 
@@ -167,7 +186,7 @@ static void test_menu_navigation_and_editing(void) {
     assert(m.save_requested);
 
     /* Linhas LCD sempre têm exatamente 16 caracteres */
-    menu_telemetry_t tel = {32.4f, 45U, false, true, SAFETY_OK};
+    menu_telemetry_t tel = {32.4f, 45U, false, true, SAFETY_OK, 32.3f, 32.5f, 0U};
     char l0[17], l1[17];
     m.screen = MENU_SCREEN_STATUS;
     menu_format_lines(&m, &pid, &tel, l0, l1);
@@ -183,6 +202,29 @@ static void test_menu_navigation_and_editing(void) {
     menu_format_lines(&m, &pid, &tel, l0, l1);
     assert(strlen(l1) == 16U);
     assert(strstr(l1, "SOBRETEMP") != NULL);
+
+    /* Avisos dos dois LM35 na tela de status (falha geral tem prioridade) */
+    tel.fault = SAFETY_OK;
+    tel.sens  = FUSION_DIVERGE;
+    menu_format_lines(&m, &pid, &tel, l0, l1);
+    assert(strlen(l1) == 16U && strstr(l1, "DIVERG") != NULL);
+    tel.sens  = FUSION_S2_FAIL;
+    menu_format_lines(&m, &pid, &tel, l0, l1);
+    assert(strlen(l1) == 16U && strstr(l1, "LM35 2") != NULL);
+
+    /* Tela dos sensores mostra as duas leituras e a diferença */
+    m.screen = MENU_SCREEN_SENSORS;
+    tel.sens = 0U; tel.t1_c = 26.1f; tel.t2_c = 26.4f;
+    menu_format_lines(&m, &pid, &tel, l0, l1);
+    assert(strlen(l0) == 16U && strlen(l1) == 16U);
+    assert(strstr(l0, "26.1") != NULL && strstr(l0, "26.4") != NULL);
+    assert(strstr(l1, "0.3") != NULL && strstr(l1, "OK") != NULL);
+    tel.sens = FUSION_DIVERGE; tel.t2_c = 29.6f;
+    menu_format_lines(&m, &pid, &tel, l0, l1);
+    assert(strstr(l1, "3.5") != NULL && strstr(l1, "DIVERG") != NULL);
+    tel.sens = FUSION_S1_FAIL;
+    menu_format_lines(&m, &pid, &tel, l0, l1);
+    assert(strlen(l1) == 16U && strstr(l1, "LM35 1") != NULL);
 }
 
 /* Regressão ponto 1: LM35 desconectado (~0 C) ou saturado (~110 C) não pode deixar
@@ -241,6 +283,93 @@ static void test_safety_cooler_command(void) {
     assert(nearf(safety_cooler_cmd(SAFETY_OVERTEMP, 0.0f), 100.0f, 0.001f));
 }
 
+/* Etapa 02: dois LM35 lado a lado, temperatura conjunta para o controle. */
+static void test_fusion_average_and_single_sensor(void) {
+    fusion_state_t f;
+    fusion_init(&f);
+
+    /* Os dois válidos: média, sem avisos */
+    assert(nearf(fusion_update(&f, 26.0f, 27.0f), 26.5f, 0.001f));
+    assert(fusion_flags(&f) == 0U);
+
+    /* LM35 2 aberto (~0 V): sai da média na hora, mesmo antes de ser declarado falho */
+    assert(nearf(fusion_update(&f, 26.0f, 0.3f), 26.0f, 0.001f));
+    assert(fusion_flags(&f) == 0U);
+    for (int i = 1; i < (int)SAFETY_FAULT_SAMPLES; i++) {
+        assert(nearf(fusion_update(&f, 26.0f, 0.3f), 26.0f, 0.001f));
+    }
+    assert(fusion_flags(&f) == FUSION_S2_FAIL);
+
+    /* Volta a ler valores plausíveis, mas só entra na média após SAFETY_RECOVER_SAMPLES */
+    for (int i = 0; i < (int)SAFETY_RECOVER_SAMPLES - 1; i++) {
+        assert(nearf(fusion_update(&f, 26.0f, 26.4f), 26.0f, 0.001f));
+        assert(fusion_flags(&f) == FUSION_S2_FAIL);
+    }
+    assert(nearf(fusion_update(&f, 26.0f, 26.4f), 26.2f, 0.001f));
+    assert(fusion_flags(&f) == 0U);
+
+    /* LM35 1 saturado: usa só o LM35 2 */
+    for (int i = 0; i < (int)SAFETY_FAULT_SAMPLES; i++) fusion_update(&f, 109.9f, 30.0f);
+    assert(fusion_flags(&f) == FUSION_S1_FAIL);
+    assert(nearf(fusion_update(&f, 109.9f, 30.0f), 30.0f, 0.001f));
+}
+
+static void test_fusion_divergence_uses_hotter_sensor(void) {
+    fusion_state_t f;
+    fusion_init(&f);
+
+    /* 3 C de diferença: aviso só depois de FUSION_DIVERGE_SAMPLES leituras seguidas */
+    for (int i = 0; i < (int)FUSION_DIVERGE_SAMPLES - 1; i++) {
+        assert(nearf(fusion_update(&f, 30.0f, 33.0f), 31.5f, 0.001f));
+        assert(fusion_flags(&f) == 0U);
+    }
+    assert(nearf(fusion_update(&f, 30.0f, 33.0f), 33.0f, 0.001f));
+    assert(fusion_flags(&f) == FUSION_DIVERGE);
+
+    /* Histerese: entre o limiar de retorno e o de disparo continua divergente (maior leitura) */
+    assert(nearf(fusion_update(&f, 30.0f, 31.8f), 31.8f, 0.001f));
+    assert(fusion_flags(&f) == FUSION_DIVERGE);
+
+    /* Abaixo do limiar de retorno volta à média */
+    assert(nearf(fusion_update(&f, 30.0f, 31.0f), 30.5f, 0.001f));
+    assert(fusion_flags(&f) == 0U);
+
+    /* Ruído isolado acima do limiar não dispara o aviso */
+    fusion_update(&f, 30.0f, 33.0f);
+    fusion_update(&f, 30.0f, 30.1f);
+    for (int i = 0; i < (int)FUSION_DIVERGE_SAMPLES - 1; i++) fusion_update(&f, 30.0f, 33.0f);
+    assert(fusion_flags(&f) == 0U);
+}
+
+static void test_fusion_both_failed_trips_safety(void) {
+    fusion_state_t f;
+    safety_state_t s;
+    fusion_init(&f);
+    safety_init(&s);
+
+    /* Os dois LM35 abertos: valor conjunto inválido leva a falha de sensor e cooler 100% */
+    float t = 0.0f;
+    for (int i = 0; i < (int)SAFETY_FAULT_SAMPLES; i++) {
+        t = fusion_update(&f, 0.2f, 0.1f);
+        safety_update(&s, t);
+    }
+    assert(nearf(t, FUSION_INVALID_C, 0.001f));
+    assert(fusion_flags(&f) == (FUSION_S1_FAIL | FUSION_S2_FAIL));
+    assert(s.fault == SAFETY_SENSOR_FAULT);
+    assert(nearf(safety_cooler_cmd(s.fault, 0.0f), 100.0f, 0.001f));
+
+    /* Com um único sensor válido o sistema segue controlando, sem falha geral */
+    fusion_init(&f);
+    safety_init(&s);
+    for (int i = 0; i < 20; i++) {
+        t = fusion_update(&f, 0.2f, 28.0f);
+        safety_update(&s, t);
+    }
+    assert(nearf(t, 28.0f, 0.001f));
+    assert(s.fault == SAFETY_OK);
+    assert(fusion_flags(&f) == FUSION_S1_FAIL);
+}
+
 int main(void) {
     test_pid_cooling_direction_and_terms();
     test_pid_anti_windup();
@@ -251,6 +380,9 @@ int main(void) {
     test_safety_overtemp_hysteresis();
     test_safety_cooler_command();
     test_plant_lamp_always_on();
-    printf("ALL TESTS PASSED (9/9)\n");
+    test_fusion_average_and_single_sensor();
+    test_fusion_divergence_uses_hotter_sensor();
+    test_fusion_both_failed_trips_safety();
+    printf("ALL TESTS PASSED (12/12)\n");
     return 0;
 }

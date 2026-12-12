@@ -4,8 +4,8 @@ Controlador PID em C bare metal no ATmega328P integrado a um ESP32 (MQTT) e dash
 
 ## Estrutura
 - `firmware-atmega/`: firmware C11 bare metal (`avr-gcc` + `avrdude`, zero bibliotecas Arduino).
-  - `include/` e `src/`: módulos `scheduler` (Timer0 1 ms), `pid`, `adc` (LM35 Vref 1,1 V), `actuators` (só o cooler, Timer2 ~245 Hz), `lcd` (HD44780 4-bit), `encoder` (INT0/INT1 + botão + fim de curso), `menu`, `eeprom_cfg`, `protocol` (NMEA `*CS`), `plant_sim` (planta térmica de bancada), `safety` (falha do LM35 e sobretemperatura).
-  - `tests/test_core.c`: testes unitários em host (`gcc`) para PID, anti-windup, convergência, protocolo, menu e segurança.
+  - `include/` e `src/`: módulos `scheduler` (Timer0 1 ms), `pid`, `adc` (dois LM35 em A0/A2, Vref 1,1 V), `sensor_fusion` (redundância dos LM35), `actuators` (só o cooler, Timer2 ~245 Hz), `lcd` (HD44780 4-bit), `encoder` (INT0/INT1 + botão + fim de curso), `menu`, `eeprom_cfg`, `protocol` (NMEA `*CS`), `plant_sim` (planta térmica de bancada), `safety` (falha do LM35 e sobretemperatura).
+  - `tests/test_core.c`: testes unitários em host (`gcc`) para PID, anti-windup, convergência, protocolo, menu, segurança e redundância dos LM35.
 - `firmware-esp32/camara_esp32/`: sketch Arduino do ESP32 (`UART2` GPIO16/17 <-> ATmega, Wi-Fi salvo na NVS via serial, MQTT em `broker.emqx.io`).
 - `docs/index.html`: dashboard web estático (MQTT over WSS + Chart.js, publicado via GitHub Pages sem build step).
 - `docs/relatorio-tecnico.md`: relatório técnico do Projeto C.
@@ -23,8 +23,9 @@ Controlador PID em C bare metal no ATmega328P integrado a um ESP32 (MQTT) e dash
 - O ATmega328P nunca usa bibliotecas Arduino (`Arduino.h`, `Servo.h`, `LiquidCrystal.h`, etc.): tudo é acesso direto a registradores AVR.
 - Nenhum conflito entre timers: Timer0 = scheduler 1 ms, Timer1 = livre, Timer2 = Cooler (`OC2A`/D11) Phase-Correct ~245 Hz.
 - A carga térmica é uma lâmpada halógena de 60 W sempre ligada num canal próprio da fonte DC (fora da malha). O projeto não tem aquecedor controlado nem servo/damper: o único atuador é o cooler.
-- Toda alteração de lógica pura (`pid`, `protocol`, `plant_sim`, `menu`, `safety`) ganha teste de regressão em `tests/test_core.c` antes da correção.
+- Toda alteração de lógica pura (`pid`, `protocol`, `plant_sim`, `menu`, `safety`, `sensor_fusion`) ganha teste de regressão em `tests/test_core.c` antes da correção.
 - Credenciais Wi-Fi nunca entram no git (`secrets.h` está no `.gitignore`; preferência é gravar na NVS pelo comando serial `WIFI,<ssid>,<senha>`).
+- Redundância: o PID e a segurança usam só a temperatura conjunta de `fusion_update()` (média dos dois LM35; a maior se divergirem > 2 °C por 1 s; a válida se um falhar; `FUSION_INVALID_C` se os dois falharem, o que força cooler 100% no mesmo ciclo). Divergência e falha de um sensor são avisos (`sens`), não `fault`.
 - Segurança térmica: com falha do LM35 ou sobretemperatura (`fault != 0`, limite de 75 °C da caixa de MDF), cooler `100%` via `safety_cooler_cmd()`. O modo SIM no boot vem só do build, nunca da EEPROM. Watchdog de 500 ms ativo no loop principal.
 - Porta aberta (`A1 = LOW` ou `DOOR=1` no modo SIM) é só monitorada e reportada (LCD, telemetria e, no modo SIM, maior perda térmica da planta).
 
@@ -33,7 +34,7 @@ Controlador PID em C bare metal no ATmega328P integrado a um ESP32 (MQTT) e dash
 - **ESP32 é um NodeMCU ESP-32S v1.1 (38 pinos, nomes no verso):** UART2 = `P16` (RX2) / `P17` (TX2); os pinos `RX`/`TX` são da USB (ligar o Uno neles bloqueia comandos pela USB, como `WIFI,...`). Alimentação pelo pino `5V` (não há `VIN`). Porta USB: CP2102 em `/dev/ttyUSB0`.
 - **Divisor resistivo na UART:** `D1` (TX do Uno, 5 V) precisa passar por `1 kΩ` / `2 kΩ` antes de entrar no `GPIO16` (RX2 do ESP32, 3,3 V). Nunca ligar direto.
 - **Upload USB no Uno na maquete:** desconectar o fio de `D0` (RX) vindo do ESP32 durante o `avrdude`, pois `D0/D1` são compartilhados com o conversor USB-Serial do Uno.
-- **Alimentação:** Uno (`5V`), ESP32 (`VIN`) e LM35 vêm do canal de lógica da fonte em `5,00 V` (limite ~1 A) pela protoboard; ajustar e medir antes de conectar as placas.
+- **Alimentação (desde a etapa 02):** Uno e ESP32 pela USB do computador; o `5V` do Uno alimenta os LM35 pelo trilho + de baixo; o `5V` do ESP32 fica desligado (só GND, P16, P17). O CH2 da fonte vai a **12,0 V (~0,5 A)** no trilho + de cima, só para o cooler. Os dois trilhos + nunca se encontram; GNDs todos comuns. Medir os dois trilhos antes de ligar.
 - **Buffer RX do ESP32:** manter `Serial.setRxBufferSize(1024)` e `Serial2.setRxBufferSize(1024)` antes de `.begin()` para não truncar frames durante `mqtt.publish()`.
 - **Wi-Fi do ESP32:** somente redes 2,4 GHz.
 - **Uno Rev1/Rev2 (`2341:0001`, ATmega8U2 `bcdDevice 0.01`):** deixar o Uno transmitindo pela USB por vários minutos sem ninguém lendo `/dev/ttyACM0` corrompe o ring buffer de 128 bytes do chip auxiliar `8U2` (frames intercalados). Basta desplugar e replugar o cabo USB do Uno; na maquete isso não ocorre porque a UART vai direto por `D0/D1`.

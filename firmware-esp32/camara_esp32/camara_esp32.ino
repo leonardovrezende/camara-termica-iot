@@ -150,11 +150,13 @@ static void handleAtmegaFrame(String line) {
         return;
     }
 
-    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault */
-    String f[15];
+    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,t1,t2,sens
+     * temp = temperatura conjunta dos dois LM35; t1/t2 = leituras individuais;
+     * sens = bits 0x01 LM35 1 falhou, 0x02 LM35 2 falhou, 0x04 leituras divergentes */
+    String f[18];
     int n = 0;
-    splitCsv(line, f, 15, n);
-    if (n < 14) {
+    splitCsv(line, f, 18, n);
+    if (n < 17) {
         Serial.println("[ATMEGA] Frame T incompleto");
         return;
     }
@@ -176,10 +178,13 @@ static void handleAtmegaFrame(String line) {
     doc["kd"]       = f[11].toFloat();
     doc["sim"]      = f[12].toInt();
     doc["fault"]    = f[13].toInt(); /* 0 OK, 1 falha LM35, 2 sobretemperatura */
+    doc["t1"]       = f[14].toFloat();
+    doc["t2"]       = f[15].toFloat();
+    doc["sens"]     = f[16].toInt();
     doc["rssi"]     = (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0;
     doc["uptime_s"] = millis() / 1000UL;
 
-    char jsonBuf[384];
+    char jsonBuf[448];
     size_t len = serializeJson(doc, jsonBuf, sizeof(jsonBuf));
 
     if (mqtt.connected()) {
@@ -243,6 +248,12 @@ static void onMqttMessage(char *topic, byte *payload, unsigned int length) {
     if (doc["door"].is<int>() || doc["door"].is<bool>()) {
         int v = doc["door"].as<int>() ? 1 : 0;
         sendToAtmega(String("SET,DOOR,") + String(v));
+    }
+    if (doc["skew"].is<float>()) {
+        /* Modo SIM: desvio no LM35 2 para testar o aviso de divergência */
+        char cmd[32];
+        snprintf(cmd, sizeof(cmd), "SET,SKEW,%.2f", doc["skew"].as<float>());
+        sendToAtmega(cmd);
     }
     if (doc["reset_i"].as<bool>()) {
         sendToAtmega("RESET_I");
@@ -469,7 +480,7 @@ void loop() {
                 handleAtmegaFrame(uart2Line);
                 uart2Line = "";
             }
-        } else if (uart2Line.length() < 120) {
+        } else if (uart2Line.length() < 160) {
             uart2Line += c;
         } else {
             uart2Line = "";

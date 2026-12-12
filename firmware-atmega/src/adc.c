@@ -7,8 +7,8 @@ void adc_init(void) {
     ADMUX  = (1U << REFS1) | (1U << REFS0);
     /* Habilita ADC, prescaler 128 -> 16 MHz / 128 = 125 kHz */
     ADCSRA = (1U << ADEN) | (1U << ADPS2) | (1U << ADPS1) | (1U << ADPS0);
-    /* Desabilita buffer digital no PC0 (ADC0) para reduzir ruído */
-    DIDR0 |= (1U << ADC0D);
+    /* Desabilita buffer digital nos pinos dos dois LM35 (ADC0 e ADC2) para reduzir ruído */
+    DIDR0 |= (1U << ADC0D) | (1U << ADC2D);
 
     /* Descarta primeira conversão após estabilização da referência interna */
     (void)adc_read_avg(0U, 2U);
@@ -32,9 +32,11 @@ uint16_t adc_read_avg(uint8_t channel, uint8_t samples) {
     return (uint16_t)(sum / samples);
 }
 
-float adc_read_lm35_c(void) {
-    /* Oversampling 16x reduz ruído de chaveamento do PWM */
-    uint16_t raw = adc_read_avg(0U, 16U);
+float adc_read_lm35_c(uint8_t channel) {
+    /* Descarta a 1ª conversão após trocar o canal do MUX (capacitor de amostragem
+     * ainda carregado com o outro LM35); oversampling 16x reduz ruído do PWM. */
+    (void)adc_read_avg(channel, 1U);
+    uint16_t raw = adc_read_avg(channel, 16U);
     float mv = ((float)raw * ADC_VREF_MV) / 1024.0f;
     return mv / 10.0f; /* LM35: 10 mV / degC */
 }

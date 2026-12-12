@@ -7,6 +7,7 @@
 
 typedef enum {
     MENU_SCREEN_STATUS = 0,
+    MENU_SCREEN_SENSORS,     /* LM35 1, LM35 2 e diferença */
     MENU_SCREEN_PID_TERMS,
     MENU_SCREEN_EDIT_SP,
     MENU_SCREEN_EDIT_KP,
@@ -29,6 +30,9 @@ typedef struct {
     bool    door_open;
     bool    sim_mode;
     uint8_t fault;      /* safety_fault_t (0 = OK) */
+    float   t1_c;       /* LM35 1 (A0) */
+    float   t2_c;       /* LM35 2 (A2) */
+    uint8_t sens;       /* bits FUSION_* de sensor_fusion.h */
 } menu_telemetry_t;
 
 void menu_init(menu_state_t *m);

@@ -17,14 +17,19 @@
 #include "protocol.h"
 #include "plant_sim.h"
 #include "safety.h"
+#include "sensor_fusion.h"
 
 /* Estado global do sistema */
 static pid_ctrl_t   g_pid;
 static menu_state_t g_menu;
 static plant_sim_t  g_sim;
 static safety_state_t g_safety;
+static fusion_state_t g_fusion;
 
-static float   g_temp_c       = 25.0f;
+static float   g_temp_c       = 25.0f;  /* temperatura conjunta (PID e segurança) */
+static float   g_t1_c         = 25.0f;  /* LM35 1 (A0) */
+static float   g_t2_c         = 25.0f;  /* LM35 2 (A2) */
+static float   g_sim_skew     = 0.0f;   /* SET,SKEW: desvio do LM35 2 no modo SIM */
 static bool    g_sim_mode     = (DEFAULT_SIM_MODE != 0U);
 static bool    g_sim_door     = false;
 static bool    g_door_open    = false;
@@ -42,14 +47,17 @@ static void save_current_config(void) {
 }
 
 static void send_telemetry_frame(void) {
-    char tx[112];
+    char tx[128];
     proto_format_telemetry(tx, (uint8_t)sizeof(tx),
                            g_temp_c,
                            &g_pid,
                            actuators_get_cooler_pct(),
                            g_door_open,
                            g_sim_mode,
-                           (uint8_t)g_safety.fault);
+                           (uint8_t)g_safety.fault,
+                           g_t1_c,
+                           g_t2_c,
+                           fusion_flags(&g_fusion));
     uart_puts(tx);
 }
 
@@ -76,17 +84,29 @@ static void task_control(void) {
     g_door_open = g_sim_mode ? g_sim_door : door_is_open();
 
     if (g_sim_mode) {
-        g_temp_c = plant_sim_step(&g_sim,
-                                  actuators_get_cooler_pct(),
-                                  g_door_open,
-                                  PID_DT_SEC);
+        float t = plant_sim_step(&g_sim,
+                                 actuators_get_cooler_pct(),
+                                 g_door_open,
+                                 PID_DT_SEC);
+        g_t1_c = t;
+        g_t2_c = t + g_sim_skew;
     } else {
-        g_temp_c = adc_read_lm35_c();
+        g_t1_c = adc_read_lm35_c(LM35_1_ADC_CH);
+        g_t2_c = adc_read_lm35_c(LM35_2_ADC_CH);
     }
+
+    /* Redundância: média dos dois LM35, o mais quente se divergirem, o que restar
+     * se um falhar, ou FUSION_INVALID_C (falha de sensor) se os dois falharem. */
+    g_temp_c = fusion_update(&g_fusion, g_t1_c, g_t2_c);
 
     /* Segurança térmica: a lâmpada não é controlável, então sensor fora da faixa ou
      * sobretemperatura forçam o cooler a 100%. A porta só é monitorada e reportada. */
     safety_fault_t fault = safety_update(&g_safety, g_temp_c);
+    /* Nenhum LM35 utilizável neste ciclo: age já, sem esperar os 300 ms que a
+     * supervisão leva para declarar a falha (o PID não pode ver -99 C). */
+    if (g_temp_c <= FUSION_INVALID_C) {
+        fault = SAFETY_SENSOR_FAULT;
+    }
     float out_pct = 0.0f;
     if (fault == SAFETY_OK) {
         out_pct = pid_compute(&g_pid, g_temp_c, PID_DT_SEC);
@@ -115,6 +135,9 @@ static void task_lcd(void) {
     tel.door_open  = g_door_open;
     tel.sim_mode   = g_sim_mode;
     tel.fault      = (uint8_t)g_safety.fault;
+    tel.t1_c       = g_t1_c;
+    tel.t2_c       = g_t2_c;
+    tel.sens       = fusion_flags(&g_fusion);
 
     menu_format_lines(&g_menu, &g_pid, &tel, line0, line1);
     lcd_print_line(0U, line0);
@@ -187,8 +210,10 @@ static void process_uart_commands(void) {
                 if (g_sim_mode) {
                     plant_sim_init(&g_sim, 25.0f);
                 }
+                g_sim_skew = 0.0f;
                 pid_reset(&g_pid);
                 safety_init(&g_safety);
+                fusion_init(&g_fusion);
                 proto_format_ack(tx_resp, (uint8_t)sizeof(tx_resp), "SIM");
                 uart_puts(tx_resp);
                 g_send_now = true;
@@ -197,6 +222,13 @@ static void process_uart_commands(void) {
             case PROTO_CMD_SET_DOOR:
                 g_sim_door = (cmd.val1 >= 0.5f);
                 proto_format_ack(tx_resp, (uint8_t)sizeof(tx_resp), "DOOR");
+                uart_puts(tx_resp);
+                g_send_now = true;
+                break;
+
+            case PROTO_CMD_SET_SKEW:
+                g_sim_skew = cmd.val1;
+                proto_format_ack(tx_resp, (uint8_t)sizeof(tx_resp), "SKEW");
                 uart_puts(tx_resp);
                 g_send_now = true;
                 break;
@@ -256,6 +288,7 @@ int main(void) {
 
     plant_sim_init(&g_sim, 25.0f);
     safety_init(&g_safety);
+    fusion_init(&g_fusion);
     menu_init(&g_menu);
 
     /* 3. Time-Triggered Scheduler (Timer0 = 1 ms) — fases defasadas para evitar picos */
