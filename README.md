@@ -44,7 +44,7 @@
 | **D7** | `PD7` | LCD D6 | HD44780 modo 4 bits |
 | **D8** | `PB0` | LCD D7 | HD44780 modo 4 bits |
 | **D9** | `PB1` | Tacômetro do cooler (fio amarelo, via 1 kΩ) | `PCINT1` com pull-up interno; 2 pulsos por volta |
-| **D10** | `PB2` | PWM do cooler (fio azul, via 1 kΩ) | `OC1B`, 25 kHz |
+| **D10** | `PB2` | PWM do cooler (fio azul, via 200 Ω) | `OC1B`, 25 kHz |
 | **D11** | `PB3` | Livre | |
 | **D12** | `PB4` | LCD RS | Seleção comando/dado |
 | **D13** | `PB5` | LCD E | Enable |
@@ -72,7 +72,7 @@
    - **Canal da lógica (5,0 V):** ajuste a tensão para **5,00 V** e o limite de corrente para **~1 A** com o canal desligado das placas, e só então conecte. Esse canal alimenta o Uno (pino `5V`), o ESP32 (pino `VIN`/`5V`) e o LM35 pelos barramentos da protoboard. Detalhes e ressalvas sobre USB em `hardware/wokwi/01-medicao-temperatura/README.md`.
 2. **Divisor resistivo na UART (obrigatório):** `D1 (TX Uno)` → `1 kΩ` → nó (`P16`/RX2 do ESP32) → `2 kΩ` → `GND`. Nunca ligue 5 V direto no GPIO do ESP32.
 3. **Cooler Delta QUR0812SH (12 V, 0,50 A, 4 fios, conector Dell de 5 pinos)** (etapa 02, ver `hardware/wokwi/02-redundancia-cooler/README.md`):
-   - Pino 1 amarelo (tacômetro) → `1 kΩ` → `D9`; pino 2 vermelho → `+12 V` (CH2); pino 3 preto → `GND`; pino 4 azul (PWM) → `1 kΩ` → `D10`; pino 5 é só chave.
+   - Pino 1 amarelo (tacômetro) → `1 kΩ` → `D9`; pino 2 vermelho → `+12 V` (CH2); pino 3 preto → `GND`; pino 4 azul (PWM) → `200 Ω` → `D10`; pino 5 é só chave.
    - O cooler tem driver próprio: não há transistor nem diodo. Antes de ligar ao Uno, alimente só vermelho/preto e teste azul e amarelo com o voltímetro do próprio Uno (`make -C firmware-atmega flash-diag`, divisor 100k/100k no `A3`): só ligue se der `OK` (≤ 5,5 V).
    - O `GND` do CH2 precisa ser comum ao `GND` da lógica (o PWM e o tacômetro são referidos a ele).
 4. **LCD 1602A paralelo:** `VSS → GND`, `VDD → 5V`, `VO → pino central do potenciômetro 10 kΩ` (contraste), `RW → GND`, `A → 5V` (via 220 Ω se a placa não tiver resistor onboard), `K → GND`.

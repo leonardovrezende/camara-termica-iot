@@ -29,7 +29,8 @@
  *   Timer0    : Tick 1 ms (Time-Triggered Scheduler)
  *   Timer1    : Phase-Correct PWM 25 kHz (modo 11, TOP = OCR1A = 320, prescaler 1),
  *               padrão de cooler de 4 fios
- *     PB2 (D10) / OC1B   : fio azul (PWM) do cooler Delta QUR0812SH, via 1k em série
+ *     PB2 (D10) / OC1B   : fio azul (PWM) do cooler Delta QUR0812SH, via 200R em série
+ *                          (pull-up interno do cooler: ~2,9k para 5,6 V medidos)
  *     PB1 (D9)  / PCINT1 : fio amarelo (tacômetro, coletor aberto, 2 pulsos/volta), via 1k em
  *                          série, com o pull-up interno do ATmega
  *   Timer2    : livre

@@ -102,7 +102,7 @@
       "top": 110,
       "left": 540,
       "attrs": {
-        "value": "1000"
+        "value": "200"
       }
     },
     {
@@ -130,7 +130,7 @@
       "top": 170,
       "left": 540,
       "attrs": {
-        "text": "Cooler Delta QUR0812SH (4 fios) nao existe no Wokwi:\no LED azul mostra o PWM de 25 kHz no D10.\nSem tacometro na simulacao: com o cooler >= 30%\no aviso COOLER PARADO aparece apos 3 s.\nMontagem real (montagem.svg), conector Dell 5 pinos:\n1 amarelo -> 1k -> D9 | 2 vermelho -> +12 V\n3 preto -> GND | 4 azul -> 1k -> D10 | 5 vazio"
+        "text": "Cooler Delta QUR0812SH (4 fios) nao existe no Wokwi:\no LED azul mostra o PWM de 25 kHz no D10.\nSem tacometro na simulacao: com o cooler >= 30%\no aviso COOLER PARADO aparece apos 3 s.\nMontagem real (montagem.svg), conector Dell 5 pinos:\n1 amarelo -> 1k -> D9 | 2 vermelho -> +12 V\n3 preto -> GND | 4 azul -> 200R -> D10 | 5 vazio"
       }
     }
   ],
