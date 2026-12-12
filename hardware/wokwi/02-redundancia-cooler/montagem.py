@@ -46,7 +46,7 @@ RED, BLACK, ORANGE, AMBER, GREEN, BLUE = "#dc2626", "#111827", "#ea580c", "#a162
 PURPLE, VIOLET, YELLOW = "#9333ea", "#0891b2", "#ca8a04"   # +12 V, PWM (D10), tacômetro (D9)
 BROWN_BLACK_YELLOW = ["#92400e", "#111827", "#eab308"]   # 100 kΩ
 BROWN_BLACK_RED = ["#92400e", "#111827", "#dc2626"]      # 1 kΩ
-RED_BLACK_BROWN = ["#dc2626", "#111827", "#92400e"]      # 200 Ω
+BROWN_BLACK_BROWN = ["#92400e", "#111827", "#92400e"]    # 100 Ω
 RED_BLACK_RED = ["#dc2626", "#111827", "#dc2626"]        # 2 kΩ
 
 add(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
@@ -174,9 +174,12 @@ wire([hole(C_DIVG, "e"), rail(C_DIVG, "-")], BLACK, 2.4)
 
 # ---------------- Cooler 4 fios: resistores de proteção (metade de baixo, colunas 24..30) ----------------
 C_PWM_IN, C_TACH_IN, C_TACH, C_12V, C_PWM = 24, 25, 27, 28, 30
-resistor(*hole(C_PWM_IN, "h"), *hole(C_PWM, "h"), RED_BLACK_BROWN, body=30)
+C_PWM_MID = 26  # 2 × 100 Ω em série = 200 Ω (ponto do meio na coluna 26, livre)
+resistor(*hole(C_PWM_IN, "h"), *hole(C_PWM_MID, "h"), BROWN_BLACK_BROWN, body=26)
+resistor(*hole(C_PWM_MID, "i"), *hole(C_PWM, "i"), BROWN_BLACK_BROWN, body=30)
 add(f'<rect x="{col_x(29) - 10}" y="{ROW_Y["h"] - 7}" width="1" height="1" fill="none"/>')
-text(col_x(27), ROW_Y["i"] + 5, "200 Ω (PWM)", 9.5, "middle", "bold")
+add(f'<rect x="{col_x(24) - 122}" y="{ROW_Y["h"] - 7}" width="114" height="14" rx="3" fill="#f8fafc" opacity="0.92"/>')
+text(col_x(24) - 8, ROW_Y["h"] + 4, "2 × 100 Ω (PWM) →", 9.5, "end", "bold")
 resistor(*hole(C_TACH_IN, "f"), *hole(C_TACH, "f"), BROWN_BLACK_RED, body=26)
 text(col_x(26), ROW_Y["f"] - 9, "1 kΩ (tac.)", 9.5, "middle", "bold")
 # +12 V do trilho de cima até a coluna 28 (metade de baixo) pela coluna livre da metade de cima
@@ -231,7 +234,7 @@ for (src, pin_i, color) in ((hole(C_TACH, "j"), 0, YELLOW), (hole(C_12V, "j"), 1
                             (rail(29, "-"), 2, BLACK), (hole(C_PWM, "j"), 3, BLUE)):
     wire([src, (src[0], 640), (PIN_X[pin_i], 640), (PIN_X[pin_i], FY - 76)], color, 2.6)
 for i, t in enumerate(("1 amarelo: tacômetro → 1 kΩ → D9", "2 vermelho: +12 V", "3 preto: GND",
-                       "4 azul: PWM → 200 Ω → D10", "5: chave (vazio)")):
+                       "4 azul: PWM → 2 × 100 Ω → D10", "5: chave (vazio)")):
     text(FX + 80, FY - 10 + i * 15, t, 10, color="#374151")
 
 # ---------------- ESP32 NodeMCU ESP-32S (vista por baixo, como na foto) ----------------

@@ -23,10 +23,10 @@ O cooler usa o conector proprietário da Dell, com 5 posições e 4 fios. A pina
 | 1 | amarelo | Tacômetro: saída de coletor aberto, 2 pulsos por volta | `1 kΩ` → Uno **`D9`** (pull-up interno do ATmega) |
 | 2 | vermelho | +12 V do motor | trilho `+` de **cima** (CH2, 12 V) |
 | 3 | preto | GND | trilho `−` (GND comum) |
-| 4 | azul | Entrada de PWM (lógica até 5 V, 25 kHz) | `200 Ω` → Uno **`D10`** |
+| 4 | azul | Entrada de PWM (lógica até 5 V, 25 kHz) | `2 × 100 Ω` (200 Ω) → Uno **`D10`** |
 | 5 | — | Chave mecânica, sem contato | nada |
 
-O conector é fêmea: use **jumpers macho** encaixados nos pinos 1 a 4. Os resistores em série protegem o Uno. No azul o valor é **200 Ω** (vermelho, preto, marrom), e não 1 kΩ, porque o cooler tem um pull-up interno de ~2,9 kΩ para 5,6 V, medido com o voltímetro do Uno. Com 1 kΩ, o nível baixo no azul ficaria em 1,43 V, acima dos 0,8 V do padrão de 4 fios. Com 200 Ω, ele fica em ~0,36 V, e a corrente que entra no `D10` durante o reset não passa de ~0,08 mA.
+O conector é fêmea: use **jumpers macho** encaixados nos pinos 1 a 4. Os resistores em série protegem o Uno. No azul o valor é **200 Ω**, feito com dois de **100 Ω** em série (marrom, preto, marrom; o ponto do meio fica na coluna 26), e não 1 kΩ, porque o cooler tem um pull-up interno de ~2,9 kΩ para 5,6 V, medido com o voltímetro do Uno. Com 1 kΩ, o nível baixo no azul ficaria em 1,43 V, acima dos 0,8 V do padrão de 4 fios. Com 200 Ω, ele fica em ~0,36 V, e a corrente que entra no `D10` durante o reset não passa de ~0,08 mA. Um único 100 Ω não serve: num curto do fio azul ao GND, o `D10` forneceria 50 mA, acima do limite de 40 mA por pino. Com 200 Ω, fica em 25 mA.
 
 O cooler tem driver próprio, então **o PWM controla só a velocidade, sem chavear a corrente do motor**. Com 0% de PWM, coolers desse tipo podem parar ou ficar numa rotação mínima. O valor de `rpm` na telemetria mostra qual é o caso deste.
 
@@ -96,11 +96,12 @@ Metade de baixo (linhas `f`–`j`), com o cooler:
 
 | Coluna | Linha | Ligação |
 |---|---|---|
-| 24 | h / j | 200 Ω do PWM (perna 1) / fio ← Uno **`D10`** |
+| 24 | h / j | 1º 100 Ω do PWM (perna 1) / fio ← Uno **`D10`** |
 | 25 | f / j | 1 kΩ do tacômetro (perna 1) / fio → Uno **`D9`** |
+| 26 | h / i | 1º 100 Ω do PWM (perna 2) / 2º 100 Ω do PWM (perna 1) |
 | 27 | f / j | 1 kΩ do tacômetro (perna 2) / cooler pino 1, **amarelo** |
 | 28 | g / j | Jumper ← trilho `+` de **cima** (12 V), passando pela coluna 28 livre da metade de cima / cooler pino 2, **vermelho** |
-| 30 | h / j | 200 Ω do PWM (perna 2) / cooler pino 4, **azul** |
+| 30 | i / j | 2º 100 Ω do PWM (perna 2) / cooler pino 4, **azul** |
 
 Trilhos:
 
