@@ -97,7 +97,7 @@ Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Ard
 
 O ESP32 usa `Serial2` (`GPIO16/17`, 38400 bps) para trocar frames com o ATmega328P e `PubSubClient` + `ArduinoJson` para publicar telemetria JSON no tópico `semb2026/camara-termica-roxo-rezende/telemetry` e receber ajustes remotos em `semb2026/camara-termica-roxo-rezende/cmd`. Um LWT (Last Will and Testament) mantém o estado `online` ou `offline` em `.../status`.
 
-As credenciais de Wi-Fi e o endereço do broker ficam gravados na NVS via `Preferences` e podem ser trocados pela serial USB (`WIFI,<ssid>,<senha>`) sem recompilar o firmware.
+As credenciais de Wi-Fi e o endereço do broker ficam gravados na NVS via `Preferences` e podem ser trocados pela serial USB sem recompilar o firmware, tanto para redes WPA2-PSK (`WIFI,<ssid>,<senha>`) quanto para WPA2-Enterprise PEAP (`WIFI_ENT,<ssid>,<usuario>,<senha>`, como a rede `eduroam` da UFES).
 
 ### Interface gráfica em nuvem (`docs/index.html`)
 

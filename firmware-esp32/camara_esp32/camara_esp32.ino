@@ -12,11 +12,12 @@
  *   e espelha comandos para o ATmega com prefixo "ATMEGA_TX:".
  *
  * Comandos via Serial USB (115200 bps):
- *   WIFI,<ssid>,<senha>   -> salva credenciais Wi-Fi na NVS e reconecta
- *   BROKER,<host>,<port>  -> altera broker MQTT na NVS
- *   TOPIC,<prefixo>       -> altera prefixo dos tópicos MQTT na NVS
- *   STATUS                -> exibe estado atual (Wi-Fi, IP, MQTT, telemetria)
- *   WIFI_CLEAR            -> limpa NVS de Wi-Fi
+ *   WIFI,<ssid>,<senha>             -> salva Wi-Fi WPA2-PSK na NVS e reconecta
+ *   WIFI_ENT,<ssid>,<user>,<senha>  -> salva Wi-Fi WPA2-Enterprise (PEAP) na NVS
+ *   BROKER,<host>,<port>            -> altera broker MQTT na NVS
+ *   TOPIC,<prefixo>                 -> altera prefixo dos tópicos MQTT na NVS
+ *   STATUS                          -> exibe estado atual (Wi-Fi, IP, MQTT, telemetria)
+ *   WIFI_CLEAR                      -> limpa NVS de Wi-Fi
  * ============================================================================ */
 
 #include <Arduino.h>
@@ -24,6 +25,13 @@
 #include <Preferences.h>
 #include <PubSubClient.h>
 #include <ArduinoJson.h>
+#if __has_include("esp_eap_client.h")
+#include "esp_eap_client.h"
+#define CAMARA_HAS_EAP_CLIENT 1
+#elif __has_include("esp_wpa2.h")
+#include "esp_wpa2.h"
+#define CAMARA_HAS_EAP_CLIENT 0
+#endif
 
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -31,6 +39,9 @@
 
 #ifndef DEFAULT_WIFI_SSID
 #define DEFAULT_WIFI_SSID ""
+#endif
+#ifndef DEFAULT_WIFI_USER
+#define DEFAULT_WIFI_USER ""
 #endif
 #ifndef DEFAULT_WIFI_PASS
 #define DEFAULT_WIFI_PASS ""
@@ -57,6 +68,7 @@ WiFiClient   wifiClient;
 PubSubClient mqtt(wifiClient);
 
 String cfgSsid;
+String cfgUser;
 String cfgPass;
 String cfgBroker;
 uint16_t cfgPort = DEFAULT_MQTT_PORT;
@@ -75,6 +87,8 @@ unsigned long lastMqttAttemptMs  = 0;
 unsigned long lastTelemetryRxMs  = 0;
 unsigned long lastLedToggleMs    = 0;
 bool ledState                    = false;
+bool wifiWasConnected            = false;
+bool enterpriseActive            = false;
 uint32_t telemetryCount          = 0;
 
 /* ---------------- Protocolo NMEA-style (checksum XOR *XX) ---------------- */
@@ -273,9 +287,37 @@ static void rebuildTopics() {
     topicStatus    = cfgTopicPrefix + "/status";
 }
 
+static bool isEnterpriseWifi() {
+    return cfgUser.length() > 0;
+}
+
+static void clearEnterpriseState() {
+    if (!enterpriseActive) return;
+#if defined(CAMARA_HAS_EAP_CLIENT) && CAMARA_HAS_EAP_CLIENT
+    esp_wifi_sta_enterprise_disable();
+    esp_eap_client_clear_identity();
+    esp_eap_client_clear_username();
+    esp_eap_client_clear_password();
+#elif defined(CAMARA_HAS_EAP_CLIENT)
+    esp_wifi_sta_wpa2_ent_disable();
+    esp_wifi_sta_wpa2_ent_clear_identity();
+    esp_wifi_sta_wpa2_ent_clear_username();
+    esp_wifi_sta_wpa2_ent_clear_password();
+#endif
+    enterpriseActive = false;
+}
+
+static void disconnectWifiLink() {
+    mqtt.disconnect();
+    WiFi.disconnect(true);
+    clearEnterpriseState();
+    wifiWasConnected = false;
+}
+
 static void loadConfig() {
     prefs.begin("camara", false);
     cfgSsid        = prefs.getString("ssid", DEFAULT_WIFI_SSID);
+    cfgUser        = prefs.getString("user", DEFAULT_WIFI_USER);
     cfgPass        = prefs.getString("pass", DEFAULT_WIFI_PASS);
     cfgBroker      = prefs.getString("broker", DEFAULT_MQTT_HOST);
     cfgPort        = prefs.getUShort("port", DEFAULT_MQTT_PORT);
@@ -286,6 +328,13 @@ static void loadConfig() {
 static void printStatus() {
     Serial.println("========== STATUS ESP32 CAMARA TERMICA ==========");
     Serial.print("Wi-Fi SSID : "); Serial.println(cfgSsid.length() ? cfgSsid : "(nao configurado)");
+    Serial.print("Wi-Fi Auth : ");
+    if (isEnterpriseWifi()) {
+        Serial.print("WPA2-Enterprise (PEAP) user=");
+        Serial.println(cfgUser);
+    } else {
+        Serial.println("WPA2-PSK");
+    }
     Serial.print("Wi-Fi Link : ");
     if (WiFi.status() == WL_CONNECTED) {
         Serial.print("CONECTADO IP="); Serial.print(WiFi.localIP());
@@ -323,11 +372,44 @@ static void handleUsbCommand(String line) {
 
     if (line == "WIFI_CLEAR") {
         prefs.remove("ssid");
+        prefs.remove("user");
         prefs.remove("pass");
         cfgSsid = "";
+        cfgUser = "";
         cfgPass = "";
-        WiFi.disconnect(true);
+        disconnectWifiLink();
         Serial.println("[CFG] Credenciais Wi-Fi apagadas.");
+        return;
+    }
+
+    if (line.startsWith("WIFI_ENT,")) {
+        int c1 = line.indexOf(',');
+        int c2 = line.indexOf(',', c1 + 1);
+        int c3 = (c2 >= 0) ? line.indexOf(',', c2 + 1) : -1;
+        if (c2 < 0 || c3 < 0) {
+            Serial.println("[CFG] Uso: WIFI_ENT,<ssid>,<usuario>,<senha>");
+            return;
+        }
+        String newSsid = line.substring(c1 + 1, c2);
+        String newUser = line.substring(c2 + 1, c3);
+        String newPass = line.substring(c3 + 1);
+        if (newSsid.length() == 0 || newUser.length() == 0 || newPass.length() == 0) {
+            Serial.println("[CFG] Uso: WIFI_ENT,<ssid>,<usuario>,<senha>");
+            return;
+        }
+        cfgSsid = newSsid;
+        cfgUser = newUser;
+        cfgPass = newPass;
+        prefs.putString("ssid", cfgSsid);
+        prefs.putString("user", cfgUser);
+        prefs.putString("pass", cfgPass);
+        Serial.print("[CFG] Wi-Fi Enterprise salvo: ");
+        Serial.print(cfgSsid);
+        Serial.print(" (user=");
+        Serial.print(cfgUser);
+        Serial.println(")");
+        disconnectWifiLink();
+        lastWifiAttemptMs = 0;
         return;
     }
 
@@ -338,13 +420,20 @@ static void handleUsbCommand(String line) {
             Serial.println("[CFG] Uso: WIFI,<ssid>,<senha>");
             return;
         }
-        cfgSsid = line.substring(c1 + 1, c2);
+        String newSsid = line.substring(c1 + 1, c2);
+        if (newSsid.length() == 0) {
+            Serial.println("[CFG] Uso: WIFI,<ssid>,<senha>");
+            return;
+        }
+        cfgSsid = newSsid;
+        cfgUser = "";
         cfgPass = line.substring(c2 + 1);
         prefs.putString("ssid", cfgSsid);
+        prefs.remove("user");
         prefs.putString("pass", cfgPass);
         Serial.print("[CFG] Wi-Fi salvo: ");
         Serial.println(cfgSsid);
-        WiFi.disconnect(true);
+        disconnectWifiLink();
         lastWifiAttemptMs = 0;
         return;
     }
@@ -402,14 +491,46 @@ static void maintainNetwork() {
     }
 
     if (WiFi.status() != WL_CONNECTED) {
-        if (lastWifiAttemptMs == 0 || (now - lastWifiAttemptMs) >= 10000UL) {
+        if (wifiWasConnected) {
+            wifiWasConnected = false;
+            Serial.println("[WIFI] Conexao perdida.");
+        }
+        unsigned long retryIntervalMs = isEnterpriseWifi() ? 20000UL : 15000UL;
+        if (lastWifiAttemptMs == 0 || (now - lastWifiAttemptMs) >= retryIntervalMs) {
+            bool isRetry = (lastWifiAttemptMs != 0);
             lastWifiAttemptMs = now;
-            Serial.print("[WIFI] Conectando em ");
-            Serial.println(cfgSsid);
             WiFi.mode(WIFI_STA);
-            WiFi.begin(cfgSsid.c_str(), cfgPass.c_str());
+            if (isRetry) {
+                WiFi.disconnect(false);
+            }
+            clearEnterpriseState();
+            if (isEnterpriseWifi()) {
+                Serial.print("[WIFI] Conectando (WPA2-Enterprise PEAP) em ");
+                Serial.print(cfgSsid);
+                Serial.print(" como ");
+                Serial.println(cfgUser);
+#if defined(CAMARA_HAS_EAP_CLIENT) && CAMARA_HAS_EAP_CLIENT
+                esp_eap_client_set_disable_time_check(true);
+#endif
+                enterpriseActive = true;
+                WiFi.begin(cfgSsid.c_str(), WPA2_AUTH_PEAP,
+                           cfgUser.c_str(), cfgUser.c_str(), cfgPass.c_str());
+            } else {
+                Serial.print("[WIFI] Conectando em ");
+                Serial.println(cfgSsid);
+                WiFi.begin(cfgSsid.c_str(), cfgPass.c_str());
+            }
         }
         return;
+    }
+
+    if (!wifiWasConnected) {
+        wifiWasConnected = true;
+        Serial.print("[WIFI] Conectado! IP=");
+        Serial.print(WiFi.localIP());
+        Serial.print(" RSSI=");
+        Serial.print(WiFi.RSSI());
+        Serial.println(" dBm");
     }
 
     if (!mqtt.connected()) {
@@ -467,8 +588,8 @@ void setup() {
     mqtt.setCallback(onMqttMessage);
 
     delay(300);
-    Serial.println("\n[BOOT] ESP32 Camara Termica IoT v1.0 pronto.");
-    Serial.println("[BOOT] Envie STATUS ou WIFI,<ssid>,<senha> pela serial.");
+    Serial.println("\n[BOOT] ESP32 Camara Termica IoT v1.1 pronto.");
+    Serial.println("[BOOT] Comandos: STATUS, WIFI,<ssid>,<senha> ou WIFI_ENT,<ssid>,<user>,<senha>.");
     printStatus();
 }
 

@@ -111,9 +111,10 @@ Cada etapa da montagem tem uma vista de montagem (`montagem.svg`, com fonte, pro
 Pela serial USB (`115200 bps`) ou pelo terminal do `usb_bridge.py`:
 ```text
 WIFI,NomeDaSuaRede,SuaSenha
+WIFI_ENT,eduroam,seu.login@ufes.br,SuaSenha
 STATUS
 ```
-As credenciais ficam gravadas na NVS do ESP32. Se trocar de rede no dia da apresentação, basta mandar um novo `WIFI,...`.
+As credenciais ficam gravadas na NVS do ESP32 (suporta WPA2-PSK e WPA2-Enterprise PEAP). Se trocar de rede no dia da apresentação, basta mandar um novo `WIFI,...` ou `WIFI_ENT,...`.
 
 ### Teste ponta a ponta em casa (sem fios entre Uno e ESP32)
 ```bash
