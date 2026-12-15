@@ -1,0 +1,5411 @@
+(kicad_sch
+	(version 20250114)
+	(generator "camara-termica-gen")
+	(generator_version "1.0")
+	(uuid "a1000000-0000-4000-8000-000000000001")
+	(paper "A3")
+	(title_block
+		(title "Camara Termica IoT — Controle PID (SE I / ELE15942)")
+		(date "2026-12-14")
+		(rev "8.0")
+		(company "UFES — Leonardo Rezende & Leonardo Roxo")
+		(comment 1 "ATmega328P bare metal + ESP-32S (MQTT) + LM35 (A0) + Delta 80mm + MG996R")
+		(comment 2 "LCD I2C (A4/A5) + Encoder (D2-D4) + Porta (A1) + Cooler (D9/D10) + Servo (D11)")
+		(comment 3 "Fonte 3 canais (12V/6V direto nos atuadores, 5V logica; K2+K3 isolada lampada)")
+	)
+	(lib_symbols
+		(symbol "MCU_Module:Arduino_UNO_R3"
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "A"
+					(at -10.16 23.495 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+						(justify left bottom)
+					)
+				)
+				(property "Value" "Arduino_UNO_R3"
+					(at 5.08 -26.67 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+						(justify left top)
+					)
+				)
+				(property "Footprint" "Module:Arduino_UNO_R3"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+							(italic yes)
+						)
+					)
+				)
+				(property "Datasheet" "https://www.arduino.cc/en/Main/arduinoBoardUno"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Arduino UNO Microcontroller Module, release 3"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "Arduino UNO R3 Microcontroller Module Atmel AVR USB"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_fp_filters" "Arduino*UNO*R3*"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "Arduino_UNO_R3_0_1"
+					(rectangle
+						(start -10.16 22.86)
+						(end 10.16 -25.4)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type background)
+						)
+					)
+				)
+				(symbol "Arduino_UNO_R3_1_1"
+					(pin no_connect line
+						(at -10.16 -20.32 0)
+						(length 2.54)
+						(hide yes)
+						(name "NC"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin output line
+						(at 12.7 10.16 180)
+						(length 2.54)
+						(name "IOREF"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "2"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin input line
+						(at 12.7 15.24 180)
+						(length 2.54)
+						(name "~{RESET}"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "3"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin power_out line
+						(at 2.54 25.4 270)
+						(length 2.54)
+						(name "3V3"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "4"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin power_out line
+						(at 5.08 25.4 270)
+						(length 2.54)
+						(name "+5V"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "5"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin power_in line
+						(at 0 -27.94 90)
+						(length 2.54)
+						(name "GND"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "6"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin power_in line
+						(at 2.54 -27.94 90)
+						(length 2.54)
+						(name "GND"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "7"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin power_in line
+						(at -2.54 25.4 270)
+						(length 2.54)
+						(name "VIN"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "8"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at 12.7 0 180)
+						(length 2.54)
+						(name "A0"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "9"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at 12.7 -2.54 180)
+						(length 2.54)
+						(name "A1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "10"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at 12.7 -5.08 180)
+						(length 2.54)
+						(name "A2"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "11"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at 12.7 -7.62 180)
+						(length 2.54)
+						(name "A3"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "12"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at 12.7 -10.16 180)
+						(length 2.54)
+						(name "SDA/A4"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "13"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at 12.7 -12.7 180)
+						(length 2.54)
+						(name "SCL/A5"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "14"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at -12.7 15.24 0)
+						(length 2.54)
+						(name "D0/RX"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "15"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at -12.7 12.7 0)
+						(length 2.54)
+						(name "D1/TX"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "16"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at -12.7 10.16 0)
+						(length 2.54)
+						(name "D2"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "17"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at -12.7 7.62 0)
+						(length 2.54)
+						(name "D3"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "18"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at -12.7 5.08 0)
+						(length 2.54)
+						(name "D4"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "19"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at -12.7 2.54 0)
+						(length 2.54)
+						(name "D5"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "20"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at -12.7 0 0)
+						(length 2.54)
+						(name "D6"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "21"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at -12.7 -2.54 0)
+						(length 2.54)
+						(name "D7"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "22"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at -12.7 -5.08 0)
+						(length 2.54)
+						(name "D8"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "23"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at -12.7 -7.62 0)
+						(length 2.54)
+						(name "D9"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "24"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at -12.7 -10.16 0)
+						(length 2.54)
+						(name "D10"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "25"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at -12.7 -12.7 0)
+						(length 2.54)
+						(name "D11"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "26"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at -12.7 -15.24 0)
+						(length 2.54)
+						(name "D12"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "27"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at -12.7 -17.78 0)
+						(length 2.54)
+						(name "D13"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "28"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin power_in line
+						(at -2.54 -27.94 90)
+						(length 2.54)
+						(name "GND"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "29"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin input line
+						(at 12.7 5.08 180)
+						(length 2.54)
+						(name "AREF"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "30"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at 12.7 -17.78 180)
+						(length 2.54)
+						(name "SDA/A4"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "31"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin bidirectional line
+						(at 12.7 -20.32 180)
+						(length 2.54)
+						(name "SCL/A5"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "32"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "Sensor_Temperature:LM35-LP"
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "U"
+					(at -6.35 6.35 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Value" "LM35-LP"
+					(at 1.27 6.35 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+						(justify left)
+					)
+				)
+				(property "Footprint" "Package_TO_SOT_THT:TO-92_Inline"
+					(at 1.27 -6.35 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+						(justify left)
+					)
+				)
+				(property "Datasheet" "http://www.ti.com/lit/ds/symlink/lm35.pdf"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Precision centigrade temperature sensor, TO-92"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "temperature sensor thermistor"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_fp_filters" "TO?92*"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "LM35-LP_0_1"
+					(rectangle
+						(start -7.62 5.08)
+						(end 7.62 -5.08)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type background)
+						)
+					)
+					(polyline
+						(pts
+							(xy -5.08 3.175) (xy -5.08 0)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -5.08 3.175) (xy -4.445 3.175)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -5.08 2.54) (xy -4.445 2.54)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -5.08 1.905) (xy -4.445 1.905)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -5.08 1.27) (xy -4.445 1.27)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -5.08 0.635) (xy -4.445 0.635)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(arc
+						(start -5.08 3.175)
+						(mid -4.445 3.8073)
+						(end -3.81 3.175)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(circle
+						(center -4.445 -2.54)
+						(radius 1.27)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type outline)
+						)
+					)
+					(polyline
+						(pts
+							(xy -3.81 3.175) (xy -3.81 0)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(rectangle
+						(start -3.81 -1.905)
+						(end -5.08 0)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type outline)
+						)
+					)
+				)
+				(symbol "LM35-LP_1_1"
+					(pin power_in line
+						(at 0 7.62 270)
+						(length 2.54)
+						(name "+V_{S}"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin output line
+						(at 10.16 0 180)
+						(length 2.54)
+						(name "V_{OUT}"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "2"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin power_in line
+						(at 0 -7.62 90)
+						(length 2.54)
+						(name "GND"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "3"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "Motor:Fan_Tacho_PWM"
+				(pin_names
+					(offset 0)
+				)
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "M"
+					(at 2.54 5.08 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+						(justify left)
+					)
+				)
+				(property "Value" "Fan_Tacho_PWM"
+					(at 2.54 -2.54 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+						(justify left top)
+					)
+				)
+				(property "Footprint" ""
+					(at 0 0.254 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Datasheet" "http://www.formfactors.org/developer%5Cspecs%5Crev1_2_public.pdf"
+					(at 0 0.254 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Fan, tacho output, PWM input, 4-pin connector"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "Fan Motor tacho PWM"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_fp_filters" "FanPinHeader*P2.54mm*Vertical* PinHeader*P2.54mm*Vertical* TerminalBlock*"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "Fan_Tacho_PWM_0_0"
+					(polyline
+						(pts
+							(xy -5.08 2.032) (xy -5.334 2.159)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -5.08 2.032) (xy -5.207 1.778)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(arc
+						(start -4.572 1.524)
+						(mid -5.08 1.0182)
+						(end -5.588 1.524)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(arc
+						(start -5.588 1.524)
+						(mid -5.4392 1.8832)
+						(end -5.08 2.032)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -4.064 2.54) (xy -4.064 1.016) (xy -3.302 1.016)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+				)
+				(symbol "Fan_Tacho_PWM_0_1"
+					(polyline
+						(pts
+							(xy -5.334 -3.302) (xy -5.08 -3.302) (xy -5.08 -3.048) (xy -4.826 -3.048) (xy -4.826 -3.302) (xy -4.318 -3.302)
+							(xy -4.318 -3.048) (xy -4.064 -3.048) (xy -4.064 -3.302) (xy -3.556 -3.302)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -4.064 2.54) (xy -5.08 2.54)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -2.54 -1.016) (xy -4.064 -1.016) (xy -4.064 -2.54) (xy -5.08 -2.54)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(arc
+						(start 0 3.81)
+						(mid -0.0015 0.9048)
+						(end -2.54 -0.508)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 0 4.572) (xy 0 5.08)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 0 4.2672) (xy 0 4.6228)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(circle
+						(center 0 1.016)
+						(radius 3.2512)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(arc
+						(start -2.54 -0.508)
+						(mid 0 1.0618)
+						(end 2.54 -0.508)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 0 -2.2352) (xy 0 -2.6416)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 0 -5.08) (xy 0 -4.572)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(arc
+						(start 2.54 -0.508)
+						(mid 0.047 0.9315)
+						(end 0 3.81)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+				)
+				(symbol "Fan_Tacho_PWM_1_1"
+					(pin passive line
+						(at 0 -5.08 90)
+						(length 2.54)
+						(name "-"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin passive line
+						(at 0 7.62 270)
+						(length 2.54)
+						(name "+"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "2"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin passive line
+						(at -7.62 2.54 0)
+						(length 2.54)
+						(name "Tacho"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "3"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin input line
+						(at -7.62 -2.54 0)
+						(length 2.54)
+						(name "PWM"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "4"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "Motor:Motor_Servo"
+				(pin_names
+					(offset 0.0254)
+				)
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "M"
+					(at -5.08 4.445 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+						(justify left)
+					)
+				)
+				(property "Value" "Motor_Servo"
+					(at -5.08 -4.064 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+						(justify left top)
+					)
+				)
+				(property "Footprint" ""
+					(at 0 -4.826 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Datasheet" "http://forums.parallax.com/uploads/attachments/46831/74481.png"
+					(at 0 -4.826 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Servo Motor (Futaba, HiTec, JR connector)"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "Servo Motor"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_fp_filters" "PinHeader*P2.54mm*"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "Motor_Servo_0_1"
+					(polyline
+						(pts
+							(xy 2.413 1.778) (xy 1.905 1.778)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 2.413 1.778) (xy 2.286 1.397)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 2.413 -1.778) (xy 2.032 -1.778)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 2.413 -1.778) (xy 2.286 -1.397)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(arc
+						(start 2.413 -1.778)
+						(mid 1.2406 0)
+						(end 2.413 1.778)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(circle
+						(center 3.175 0)
+						(radius 0.1778)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(circle
+						(center 3.175 0)
+						(radius 1.4224)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 5.08 3.556) (xy -5.08 3.556) (xy -5.08 -3.556) (xy 6.35 -3.556) (xy 6.35 1.524)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(circle
+						(center 5.969 2.794)
+						(radius 0.127)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 6.35 4.445) (xy 2.54 1.27)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(circle
+						(center 6.477 3.302)
+						(radius 0.127)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(arc
+						(start 6.35 4.445)
+						(mid 7.4487 4.2737)
+						(end 7.62 3.175)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(circle
+						(center 6.985 3.81)
+						(radius 0.127)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 7.62 3.175) (xy 4.191 -1.016)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+				)
+				(symbol "Motor_Servo_1_1"
+					(pin passive line
+						(at -7.62 2.54 0)
+						(length 2.54)
+						(name "PWM"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin passive line
+						(at -7.62 0 0)
+						(length 2.54)
+						(name "+"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "2"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin passive line
+						(at -7.62 -2.54 0)
+						(length 2.54)
+						(name "-"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "3"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "Device:RotaryEncoder_Switch"
+				(pin_names
+					(offset 0.254)
+					(hide yes)
+				)
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "SW"
+					(at 0 6.604 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Value" "RotaryEncoder_Switch"
+					(at 0 -6.604 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Footprint" ""
+					(at -3.81 4.064 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Datasheet" ""
+					(at 0 6.604 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Rotary encoder, dual channel, incremental quadrate outputs, with switch"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "rotary switch encoder switch push button"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_fp_filters" "RotaryEncoder*Switch*"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "RotaryEncoder_Switch_0_1"
+					(rectangle
+						(start -5.08 5.08)
+						(end 5.08 -5.08)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type background)
+						)
+					)
+					(polyline
+						(pts
+							(xy -5.08 2.54) (xy -3.81 2.54) (xy -3.81 2.032)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -5.08 0) (xy -3.81 0) (xy -3.81 -1.016) (xy -3.302 -2.032)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -5.08 -2.54) (xy -3.81 -2.54) (xy -3.81 -2.032)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -4.318 0) (xy -3.81 0) (xy -3.81 1.016) (xy -3.302 2.032)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(circle
+						(center -3.81 0)
+						(radius 0.254)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type outline)
+						)
+					)
+					(polyline
+						(pts
+							(xy -0.635 -1.778) (xy -0.635 1.778)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(circle
+						(center -0.381 0)
+						(radius 1.905)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -0.381 -1.778) (xy -0.381 1.778)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(arc
+						(start -0.381 -2.794)
+						(mid -3.0988 -0.0635)
+						(end -0.381 2.667)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -0.127 1.778) (xy -0.127 -1.778)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 0.254 2.921) (xy -0.508 2.667) (xy 0.127 2.286)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 0.254 -3.048) (xy -0.508 -2.794) (xy 0.127 -2.413)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 3.81 1.016) (xy 3.81 -1.016)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 3.81 0) (xy 3.429 0)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(circle
+						(center 4.318 1.016)
+						(radius 0.127)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(circle
+						(center 4.318 -1.016)
+						(radius 0.127)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 5.08 2.54) (xy 4.318 2.54) (xy 4.318 1.016)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 5.08 -2.54) (xy 4.318 -2.54) (xy 4.318 -1.016)
+						)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+				)
+				(symbol "RotaryEncoder_Switch_1_1"
+					(pin passive line
+						(at -7.62 2.54 0)
+						(length 2.54)
+						(name "A"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "A"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin passive line
+						(at -7.62 -2.54 0)
+						(length 2.54)
+						(name "B"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "B"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin passive line
+						(at -7.62 0 0)
+						(length 2.54)
+						(name "C"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "C"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin passive line
+						(at 7.62 2.54 180)
+						(length 2.54)
+						(name "S1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "S1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin passive line
+						(at 7.62 -2.54 180)
+						(length 2.54)
+						(name "S2"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "S2"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "Device:R"
+				(pin_numbers
+					(hide yes)
+				)
+				(pin_names
+					(offset 0)
+				)
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "R"
+					(at 2.032 0 90)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Value" "R"
+					(at 0 0 90)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Footprint" ""
+					(at -1.778 0 90)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Datasheet" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Resistor"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "R res resistor"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_fp_filters" "R_*"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "R_0_1"
+					(rectangle
+						(start -1.016 -2.54)
+						(end 1.016 2.54)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+				)
+				(symbol "R_1_1"
+					(pin passive line
+						(at 0 3.81 270)
+						(length 1.27)
+						(name ""
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin passive line
+						(at 0 -3.81 90)
+						(length 1.27)
+						(name ""
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "2"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "Device:C"
+				(pin_numbers
+					(hide yes)
+				)
+				(pin_names
+					(offset 0.254)
+				)
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "C"
+					(at 0.635 2.54 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+						(justify left)
+					)
+				)
+				(property "Value" "C"
+					(at 0.635 -2.54 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+						(justify left)
+					)
+				)
+				(property "Footprint" ""
+					(at 0.9652 -3.81 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Datasheet" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Unpolarized capacitor"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "cap capacitor"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_fp_filters" "C_*"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "C_0_1"
+					(polyline
+						(pts
+							(xy -2.032 0.762) (xy 2.032 0.762)
+						)
+						(stroke
+							(width 0.508)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -2.032 -0.762) (xy 2.032 -0.762)
+						)
+						(stroke
+							(width 0.508)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+				)
+				(symbol "C_1_1"
+					(pin passive line
+						(at 0 3.81 270)
+						(length 2.794)
+						(name ""
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin passive line
+						(at 0 -3.81 90)
+						(length 2.794)
+						(name ""
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "2"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "Device:C_Polarized"
+				(pin_numbers
+					(hide yes)
+				)
+				(pin_names
+					(offset 0.254)
+				)
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "C"
+					(at 0.635 2.54 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+						(justify left)
+					)
+				)
+				(property "Value" "C_Polarized"
+					(at 0.635 -2.54 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+						(justify left)
+					)
+				)
+				(property "Footprint" ""
+					(at 0.9652 -3.81 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Datasheet" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Polarized capacitor"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "cap capacitor"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_fp_filters" "CP_*"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "C_Polarized_0_1"
+					(rectangle
+						(start -2.286 0.508)
+						(end 2.286 1.016)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -1.778 2.286) (xy -0.762 2.286)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -1.27 2.794) (xy -1.27 1.778)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(rectangle
+						(start 2.286 -0.508)
+						(end -2.286 -1.016)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type outline)
+						)
+					)
+				)
+				(symbol "C_Polarized_1_1"
+					(pin passive line
+						(at 0 3.81 270)
+						(length 2.794)
+						(name ""
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin passive line
+						(at 0 -3.81 90)
+						(length 2.794)
+						(name ""
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "2"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "Device:Lamp"
+				(pin_numbers
+					(hide yes)
+				)
+				(pin_names
+					(offset 0.0254)
+					(hide yes)
+				)
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "LA"
+					(at 0.635 3.81 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+						(justify left)
+					)
+				)
+				(property "Value" "Lamp"
+					(at 0.635 -3.81 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+						(justify left)
+					)
+				)
+				(property "Footprint" ""
+					(at 0 2.54 90)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Datasheet" ""
+					(at 0 2.54 90)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Lamp"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "lamp"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "Lamp_0_1"
+					(polyline
+						(pts
+							(xy -1.778 1.778) (xy 1.778 -1.778)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(circle
+						(center 0 0)
+						(radius 2.54)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 1.778 1.778) (xy -1.778 -1.778)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+				)
+				(symbol "Lamp_1_1"
+					(pin passive line
+						(at 0 -5.08 90)
+						(length 2.54)
+						(name "-"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin passive line
+						(at 0 5.08 270)
+						(length 2.54)
+						(name "+"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "2"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "Switch:SW_SPDT"
+				(pin_names
+					(offset 0)
+					(hide yes)
+				)
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "SW"
+					(at 0 5.08 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Value" "SW_SPDT"
+					(at 0 -5.08 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Footprint" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Datasheet" ""
+					(at 0 -7.62 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Switch, single pole double throw"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "switch single-pole double-throw spdt ON-ON"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "SW_SPDT_0_1"
+					(circle
+						(center -2.032 0)
+						(radius 0.4572)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy -1.651 0.254) (xy 1.651 2.286)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(circle
+						(center 2.032 2.54)
+						(radius 0.4572)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(circle
+						(center 2.032 -2.54)
+						(radius 0.4572)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+				)
+				(symbol "SW_SPDT_1_1"
+					(rectangle
+						(start -3.175 3.81)
+						(end 3.175 -3.81)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type background)
+						)
+					)
+					(pin passive line
+						(at 5.08 2.54 180)
+						(length 2.54)
+						(name "A"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin passive line
+						(at -5.08 0 0)
+						(length 2.54)
+						(name "B"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "2"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin passive line
+						(at 5.08 -2.54 180)
+						(length 2.54)
+						(name "C"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "3"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "Connector_Generic:Conn_01x02"
+				(pin_names
+					(offset 1.016)
+					(hide yes)
+				)
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "J"
+					(at 0 2.54 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Value" "Conn_01x02"
+					(at 0 -5.08 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Footprint" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Datasheet" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Generic connector, single row, 01x02, script generated (kicad-library-utils/schlib/autogen/connector/)"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "connector"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_fp_filters" "Connector*:*_1x??_*"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "Conn_01x02_1_1"
+					(rectangle
+						(start -1.27 1.27)
+						(end 1.27 -3.81)
+						(stroke
+							(width 0.254)
+							(type default)
+						)
+						(fill
+							(type background)
+						)
+					)
+					(rectangle
+						(start -1.27 0.127)
+						(end 0 -0.127)
+						(stroke
+							(width 0.1524)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(rectangle
+						(start -1.27 -2.413)
+						(end 0 -2.667)
+						(stroke
+							(width 0.1524)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(pin passive line
+						(at -5.08 0 0)
+						(length 3.81)
+						(name "Pin_1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+					(pin passive line
+						(at -5.08 -2.54 0)
+						(length 3.81)
+						(name "Pin_2"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "2"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "power:+5V"
+				(power global)
+				(pin_numbers
+					(hide yes)
+				)
+				(pin_names
+					(offset 0)
+					(hide yes)
+				)
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "#PWR"
+					(at 0 -3.81 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Value" "+5V"
+					(at 0 3.556 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Footprint" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Datasheet" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Power symbol creates a global label with name \"+5V\""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "global power"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "+5V_0_1"
+					(polyline
+						(pts
+							(xy -0.762 1.27) (xy 0 2.54)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 0 2.54) (xy 0.762 1.27)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 0 0) (xy 0 2.54)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+				)
+				(symbol "+5V_1_1"
+					(pin power_in line
+						(at 0 0 90)
+						(length 0)
+						(name ""
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "power:+6V"
+				(power global)
+				(pin_numbers
+					(hide yes)
+				)
+				(pin_names
+					(offset 0)
+					(hide yes)
+				)
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "#PWR"
+					(at 0 -3.81 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Value" "+6V"
+					(at 0 3.556 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Footprint" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Datasheet" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Power symbol creates a global label with name \"+6V\""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "global power"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "+6V_0_1"
+					(polyline
+						(pts
+							(xy -0.762 1.27) (xy 0 2.54)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 0 2.54) (xy 0.762 1.27)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 0 0) (xy 0 2.54)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+				)
+				(symbol "+6V_1_1"
+					(pin power_in line
+						(at 0 0 90)
+						(length 0)
+						(name ""
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "power:+12V"
+				(power global)
+				(pin_numbers
+					(hide yes)
+				)
+				(pin_names
+					(offset 0)
+					(hide yes)
+				)
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "#PWR"
+					(at 0 -3.81 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Value" "+12V"
+					(at 0 3.556 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Footprint" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Datasheet" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Power symbol creates a global label with name \"+12V\""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "global power"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "+12V_0_1"
+					(polyline
+						(pts
+							(xy -0.762 1.27) (xy 0 2.54)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 0 2.54) (xy 0.762 1.27)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+					(polyline
+						(pts
+							(xy 0 0) (xy 0 2.54)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+				)
+				(symbol "+12V_1_1"
+					(pin power_in line
+						(at 0 0 90)
+						(length 0)
+						(name ""
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "power:GND"
+				(power global)
+				(pin_numbers
+					(hide yes)
+				)
+				(pin_names
+					(offset 0)
+					(hide yes)
+				)
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "#PWR"
+					(at 0 -6.35 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Value" "GND"
+					(at 0 -3.81 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Footprint" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Datasheet" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "global power"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "GND_0_1"
+					(polyline
+						(pts
+							(xy 0 0) (xy 0 -1.27) (xy 1.27 -1.27) (xy 0 -2.54) (xy -1.27 -1.27) (xy 0 -1.27)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+				)
+				(symbol "GND_1_1"
+					(pin power_in line
+						(at 0 0 270)
+						(length 0)
+						(name ""
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "power:PWR_FLAG"
+				(power global)
+				(pin_numbers
+					(hide yes)
+				)
+				(pin_names
+					(offset 0)
+					(hide yes)
+				)
+				(exclude_from_sim no)
+				(in_bom yes)
+				(on_board yes)
+				(in_pos_files yes)
+				(duplicate_pin_numbers_are_jumpers no)
+				(property "Reference" "#FLG"
+					(at 0 1.905 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Value" "PWR_FLAG"
+					(at 0 3.81 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Footprint" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Datasheet" ""
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "Description" "Special symbol for telling ERC where power comes from"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(property "ki_keywords" "flag power"
+					(at 0 0 0)
+					(show_name no)
+					(do_not_autoplace no)
+					(hide yes)
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(symbol "PWR_FLAG_0_0"
+					(pin power_out line
+						(at 0 0 90)
+						(length 0)
+						(name ""
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+						(number "1"
+							(effects
+								(font
+									(size 1.27 1.27)
+								)
+							)
+						)
+					)
+				)
+				(symbol "PWR_FLAG_0_1"
+					(polyline
+						(pts
+							(xy 0 0) (xy 0 1.27) (xy -1.016 1.905) (xy 0 2.54) (xy 1.016 1.905) (xy 0 1.27)
+						)
+						(stroke
+							(width 0)
+							(type default)
+						)
+						(fill
+							(type none)
+						)
+					)
+				)
+				(embedded_fonts no)
+			)
+		(symbol "Camara:NodeMCU_ESP-32S"
+			(pin_names (offset 1.016))
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(property "Reference" "U" (at 0 11.43 0) (effects (font (size 1.27 1.27))))
+			(property "Value" "NodeMCU_ESP-32S" (at 0 -11.43 0) (effects (font (size 1.27 1.27))))
+			(property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+			(property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+			(property "Description" "NodeMCU ESP-32S 38-pin Wi-Fi/MQTT Gateway (UART2 P16/P17)" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+			(symbol "NodeMCU_ESP-32S_0_1"
+				(rectangle (start -10.16 10.16) (end 10.16 -10.16)
+					(stroke (width 0.254) (type default))
+					(fill (type background))
+				)
+			)
+			(symbol "NodeMCU_ESP-32S_1_1"
+				(pin power_in line (at 0 12.7 270) (length 2.54)
+					(name "5V" (effects (font (size 1.27 1.27))))
+					(number "1" (effects (font (size 1.27 1.27))))
+				)
+				(pin power_in line (at 0 -12.7 90) (length 2.54)
+					(name "GND" (effects (font (size 1.27 1.27))))
+					(number "2" (effects (font (size 1.27 1.27))))
+				)
+				(pin input line (at -12.7 2.54 0) (length 2.54)
+					(name "P16/RX2" (effects (font (size 1.27 1.27))))
+					(number "3" (effects (font (size 1.27 1.27))))
+				)
+				(pin output line (at -12.7 -2.54 0) (length 2.54)
+					(name "P17/TX2" (effects (font (size 1.27 1.27))))
+					(number "4" (effects (font (size 1.27 1.27))))
+				)
+			)
+		)
+		(symbol "Camara:LCD1602_I2C"
+			(pin_names (offset 1.016))
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(property "Reference" "DS" (at 0 11.43 0) (effects (font (size 1.27 1.27))))
+			(property "Value" "LCD1602_I2C" (at 0 -11.43 0) (effects (font (size 1.27 1.27))))
+			(property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+			(property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+			(property "Description" "LCD 16x2 QAPASS 1602A + mochila I2C PCF8574 (0x27/0x3F, contraste interno)" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+			(symbol "LCD1602_I2C_0_1"
+				(rectangle (start -12.7 10.16) (end 12.7 -10.16)
+					(stroke (width 0.254) (type default))
+					(fill (type background))
+				)
+			)
+			(symbol "LCD1602_I2C_1_1"
+				(pin power_in line (at 0 -12.7 90) (length 2.54)
+					(name "GND" (effects (font (size 1.27 1.27))))
+					(number "1" (effects (font (size 1.27 1.27))))
+				)
+				(pin power_in line (at 0 12.7 270) (length 2.54)
+					(name "VCC" (effects (font (size 1.27 1.27))))
+					(number "2" (effects (font (size 1.27 1.27))))
+				)
+				(pin bidirectional line (at -15.24 2.54 0) (length 2.54)
+					(name "SDA" (effects (font (size 1.27 1.27))))
+					(number "3" (effects (font (size 1.27 1.27))))
+				)
+				(pin input line (at -15.24 -2.54 0) (length 2.54)
+					(name "SCL" (effects (font (size 1.27 1.27))))
+					(number "4" (effects (font (size 1.27 1.27))))
+				)
+			)
+		)
+	)
+	(rectangle (start 15.24 15.24) (end 134.62 104.14)
+		(stroke (width 0.254) (type dash) (color 80 100 130 1))
+		(fill (type none))
+		(uuid "482bf8c3-8364-52a6-b217-c17846dba7fe")
+	)
+	(text "1. ALIMENTACAO — KEITHLEY 2231A-30-3" (at 17.78 19.74 0)
+		(effects (font (size 2.0 2.0) bold) (justify left))
+		(uuid "9c03915a-9300-5927-8d3e-11ee6e46f431")
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x02")
+		(at 38.1 38.1 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "8b88ef21-2d48-5f76-869d-6d4944e44db1")
+		(property "Reference" "J1" (at 41.91 33.02 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "K1_CH3_5V" (at 43.18 44.45 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 38.1 38.1 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 38.1 38.1 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Keithley 1 CH3: 5.00V / 1.20A (Output OFF p/ USB)" (at 38.1 38.1 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "9a7f1a27-c5fe-5daa-9ba3-e3d6b9053d7c"))
+		(pin "2" (uuid "7b498030-a10a-51f7-9d51-435ff7fbd4ab"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "J1") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 33.02 38.1) (xy 27.94 38.1))
+		(stroke (width 0) (type default))
+		(uuid "763fa44b-8868-59ea-bc5f-897c579e56e9")
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 27.94 35.56 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "47477c63-95e3-5d86-a48d-0d67c8ac4ecc")
+		(property "Reference" "#PWR001" (at 27.94 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "+5V" (at 27.94 31.75 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 27.94 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 27.94 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 27.94 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "04050d5d-2d68-59c5-870d-ec783d33e78d"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR001") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 27.94 38.1) (xy 27.94 35.56))
+		(stroke (width 0) (type default))
+		(uuid "52e5d283-818f-50eb-9747-085134274893")
+	)
+	(wire (pts (xy 33.02 40.64) (xy 27.94 40.64))
+		(stroke (width 0) (type default))
+		(uuid "b6cf1c88-943d-5c6d-ad0f-2ae755e6799c")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 27.94 45.72 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "5b742d4c-b1c2-5dff-8f13-e3db4c5cee37")
+		(property "Reference" "#PWR002" (at 27.94 41.91 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "GND" (at 27.94 49.53 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 27.94 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 27.94 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 27.94 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "70e405d6-41c8-5c6b-a89e-17f18856ded1"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR002") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 27.94 40.64) (xy 27.94 45.72))
+		(stroke (width 0) (type default))
+		(uuid "d61c407c-49c4-5892-8452-097dd2a35003")
+	)
+	(symbol
+		(lib_id "power:PWR_FLAG")
+		(at 17.78 43.18 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "24f25191-fa1d-5337-835c-702760221824")
+		(property "Reference" "#FLG003" (at 17.78 39.37 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "PWR_FLAG" (at 17.78 46.99 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 17.78 43.18 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 17.78 43.18 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 17.78 43.18 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "b132f8f8-14e9-56b1-ba36-ed6f1e69e4c4"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#FLG003") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 27.94 40.64) (xy 17.78 40.64))
+		(stroke (width 0) (type default))
+		(uuid "69deeb7c-06ca-572c-8796-d4ca78fdd1c8")
+	)
+	(wire (pts (xy 17.78 40.64) (xy 17.78 43.18))
+		(stroke (width 0) (type default))
+		(uuid "6c87ee9b-6f08-5541-8b58-829450f238b3")
+	)
+	(junction (at 27.94 40.64) (diameter 0) (color 0 0 0 0) (uuid "e2a33a30-6f37-5627-977e-a1349538cc67"))
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x02")
+		(at 78.74 38.1 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "884fcf3c-fbc0-5410-952c-f99757ebf9af")
+		(property "Reference" "J2" (at 82.55 33.02 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "K1_CH1_12V" (at 83.82 44.45 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 78.74 38.1 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 78.74 38.1 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Fonte 12V (K1 CH1 / PET MASTER): 12.00V / 0.80A (Delta 80mm)" (at 78.74 38.1 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "3066ba41-492a-549f-93b0-b5e5478e077c"))
+		(pin "2" (uuid "8c66bcfc-a0fb-5058-8227-e0e98f68878e"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "J2") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 73.66 38.1) (xy 68.58 38.1))
+		(stroke (width 0) (type default))
+		(uuid "eb07579e-2f64-54ac-879f-391b53112e67")
+	)
+	(symbol
+		(lib_id "power:+12V")
+		(at 68.58 35.56 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "f0c021a5-3e21-57ad-a6dd-e94473482a97")
+		(property "Reference" "#PWR004" (at 68.58 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "+12V" (at 68.58 31.75 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 68.58 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 68.58 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 68.58 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "249bd494-491e-543c-8ff1-4b339739ae50"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR004") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 68.58 38.1) (xy 68.58 35.56))
+		(stroke (width 0) (type default))
+		(uuid "97d21ff4-43ac-565a-9b1c-a8d7eac18a30")
+	)
+	(symbol
+		(lib_id "power:PWR_FLAG")
+		(at 58.42 35.56 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "1bcc1a78-9510-5662-82b4-34aafa95b369")
+		(property "Reference" "#FLG005" (at 58.42 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "PWR_FLAG" (at 58.42 39.37 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 58.42 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 58.42 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 58.42 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "a0a8c864-a2a1-5426-992a-6cd757588b84"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#FLG005") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 68.58 38.1) (xy 58.42 38.1))
+		(stroke (width 0) (type default))
+		(uuid "4cd5cc17-136d-5bdc-90ac-d4edd5e662fe")
+	)
+	(wire (pts (xy 58.42 38.1) (xy 58.42 35.56))
+		(stroke (width 0) (type default))
+		(uuid "34ffbf49-b218-5c0b-bf5c-67da37ae8b17")
+	)
+	(junction (at 68.58 38.1) (diameter 0) (color 0 0 0 0) (uuid "c6abc7d7-a121-55a5-9555-d99d721d702a"))
+	(wire (pts (xy 73.66 40.64) (xy 68.58 40.64))
+		(stroke (width 0) (type default))
+		(uuid "a262f542-73fc-560f-892d-1b444eec146e")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 68.58 45.72 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "bacc5007-5564-51d5-8bc3-630630142b6a")
+		(property "Reference" "#PWR006" (at 68.58 41.91 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "GND" (at 68.58 49.53 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 68.58 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 68.58 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 68.58 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "07e853cd-b470-5406-b512-8c2f067eb9a8"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR006") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 68.58 40.64) (xy 68.58 45.72))
+		(stroke (width 0) (type default))
+		(uuid "70966e85-6839-549c-bef4-da6b7e51b12a")
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x02")
+		(at 119.38 38.1 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "905d5692-d82e-5593-b630-e7f7871b0839")
+		(property "Reference" "J4" (at 123.19 33.02 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "K1_CH2_6V" (at 121.92 44.45 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 119.38 38.1 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 119.38 38.1 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Keithley 1 CH2: 6.00V / 2.50A (Servo MG996R dedicado)" (at 119.38 38.1 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "81037f68-adea-5c24-a1f3-a9f83411c737"))
+		(pin "2" (uuid "25287e7a-e33e-5e10-a29b-d6243e48d567"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "J4") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 114.3 38.1) (xy 109.22 38.1))
+		(stroke (width 0) (type default))
+		(uuid "b08f4bc8-607d-5e21-8939-54bd5a1c7a76")
+	)
+	(symbol
+		(lib_id "power:+6V")
+		(at 109.22 35.56 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "ca340f35-ee96-5b64-91a0-a50aac963651")
+		(property "Reference" "#PWR007" (at 109.22 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "+6V" (at 109.22 31.75 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 109.22 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 109.22 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 109.22 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "17402904-fc11-5a28-897d-d4c51aa8b36e"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR007") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 109.22 38.1) (xy 109.22 35.56))
+		(stroke (width 0) (type default))
+		(uuid "7d241d9c-9b38-58f0-b92d-71c20658ce98")
+	)
+	(symbol
+		(lib_id "power:PWR_FLAG")
+		(at 99.06 35.56 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "c4359cad-2e71-590b-b08a-20dbe71a6598")
+		(property "Reference" "#FLG008" (at 99.06 31.75 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "PWR_FLAG" (at 99.06 39.37 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 99.06 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 99.06 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 99.06 35.56 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "374e4709-3e57-5c8e-8059-7ae8d9f536f1"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#FLG008") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 109.22 38.1) (xy 99.06 38.1))
+		(stroke (width 0) (type default))
+		(uuid "63c2a00c-b30f-5201-bcdb-8ba0607d1b12")
+	)
+	(wire (pts (xy 99.06 38.1) (xy 99.06 35.56))
+		(stroke (width 0) (type default))
+		(uuid "fbe14190-11f0-5e5e-8b8c-e2bb39b96743")
+	)
+	(junction (at 109.22 38.1) (diameter 0) (color 0 0 0 0) (uuid "e2471837-ec67-557c-bd36-eab2bb8af937"))
+	(wire (pts (xy 114.3 40.64) (xy 109.22 40.64))
+		(stroke (width 0) (type default))
+		(uuid "05efa86a-a7fb-56dd-a2be-da808973f636")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 109.22 45.72 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "50ea4a2d-dc85-5127-b8c5-c07f3b1ab6f3")
+		(property "Reference" "#PWR009" (at 109.22 41.91 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "GND" (at 109.22 49.53 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 109.22 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 109.22 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 109.22 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "a6a6a793-091b-5bdf-95cd-9d8249cfe7f0"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR009") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 109.22 40.64) (xy 109.22 45.72))
+		(stroke (width 0) (type default))
+		(uuid "ab4e5427-189e-5dcf-981c-62e00c0296b1")
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x02")
+		(at 40.64 78.74 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "4f906ce8-d2b6-5843-9507-3e33272cb805")
+		(property "Reference" "J3" (at 44.45 73.66 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "K2_K3_SERIE_120V" (at 50.8 85.09 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 40.64 78.74 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 40.64 78.74 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Keithley 2 + 3: 4x 0-30V serie (ate 120V / 0.60A) ISOLADA" (at 40.64 78.74 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "b75e2de8-621c-5cd1-ae37-163afb4bc89d"))
+		(pin "2" (uuid "76713ec9-b79d-5960-8b4b-17ba1f78e561"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "J3") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:Lamp")
+		(at 99.06 78.74 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "d5a131f4-7a59-58f6-b44a-2361adf82012")
+		(property "Reference" "LA1" (at 106.68 76.2 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "Halogena_60W" (at 109.22 81.28 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 99.06 78.74 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 99.06 78.74 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Lampada halogena 60W 127V (fora da malha, isolada)" (at 99.06 78.74 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "b6dd2d52-0ec1-5676-b83b-5385ac164cd0"))
+		(pin "2" (uuid "e842e437-9fc3-548c-977a-dc253492162f"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "LA1") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 35.56 78.74) (xy 30.48 78.74))
+		(stroke (width 0) (type default))
+		(uuid "ad72fdbb-5b37-5582-a910-3059740a1bdc")
+	)
+	(wire (pts (xy 30.48 78.74) (xy 30.48 66.04))
+		(stroke (width 0) (type default))
+		(uuid "169fe17b-ca4b-566d-b2f0-179a57885bc2")
+	)
+	(wire (pts (xy 30.48 66.04) (xy 99.06 66.04))
+		(stroke (width 0) (type default))
+		(uuid "621d9231-d666-50c2-b445-a68082114932")
+	)
+	(wire (pts (xy 99.06 66.04) (xy 99.06 73.66))
+		(stroke (width 0) (type default))
+		(uuid "a2e4d7d7-c460-524f-8bce-77ad3834e9d4")
+	)
+	(wire (pts (xy 35.56 81.28) (xy 30.48 81.28))
+		(stroke (width 0) (type default))
+		(uuid "4ded557c-d928-5a1e-a180-3991fc917564")
+	)
+	(wire (pts (xy 30.48 81.28) (xy 30.48 91.44))
+		(stroke (width 0) (type default))
+		(uuid "c8c1cd52-f365-572d-8be1-28ec1c3283ad")
+	)
+	(wire (pts (xy 30.48 91.44) (xy 99.06 91.44))
+		(stroke (width 0) (type default))
+		(uuid "366f28af-bfad-59cc-bd00-a014b83c96d2")
+	)
+	(wire (pts (xy 99.06 91.44) (xy 99.06 83.82))
+		(stroke (width 0) (type default))
+		(uuid "179d6d6a-ace3-5094-ba43-9ad4f7d89a0f")
+	)
+	(label "LAMP_POS" (at 66.04 66.04 0)
+		(effects (font (size 1.27 1.27)) (justify left bottom))
+		(uuid "7cc00bf2-cbc0-5fa5-bfd1-13a31868683c")
+	)
+	(label "LAMP_NEG" (at 66.04 91.44 0)
+		(effects (font (size 1.27 1.27)) (justify left bottom))
+		(uuid "c4531cc8-fe9e-5d41-8bb4-3790038ebcf6")
+	)
+	(text "ISOLADA: sem GND comum com as placas" (at 22.86 99.06 0)
+		(effects (font (size 1.27 1.27)) (justify left))
+		(uuid "720beacf-8223-51c8-9e9c-6882e7ab1b87")
+	)
+	(text "Estrela de GND: 12V (J2) e 6V (J4) direto nos atuadores; GND do LM35 no 2o pino GND do Uno." (at 17.78 55.88 0)
+		(effects (font (size 1.1 1.1)) (justify left))
+		(uuid "ec7bc51c-1e2d-5120-9f77-f2b2d4a6c09a")
+	)
+	(rectangle (start 15.24 111.76) (end 134.62 193.04)
+		(stroke (width 0.254) (type dash) (color 80 100 130 1))
+		(fill (type none))
+		(uuid "018d9677-0967-583a-b685-be3855f230c7")
+	)
+	(text "2. SENSOR DE TEMPERATURA — LM35 (A0)" (at 17.78 116.26 0)
+		(effects (font (size 2.0 2.0) bold) (justify left))
+		(uuid "29a652bc-3e47-5b0d-af81-58832c22659e")
+	)
+	(symbol
+		(lib_id "Sensor_Temperature:LM35-LP")
+		(at 71.12 142.24 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "97104efe-fa3d-5f07-ab20-e125bd69ffaf")
+		(property "Reference" "U1" (at 64.77 134.62 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "LM35" (at 77.47 134.62 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 71.12 142.24 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 71.12 142.24 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Sensor analogico de temperatura 10 mV/C (TO-92)" (at 71.12 142.24 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "c3e4f675-e08b-5189-b7f1-888b5e630ac9"))
+		(pin "2" (uuid "5b277af4-b27a-5453-acd7-96d314f650d9"))
+		(pin "3" (uuid "ce7cd1fc-43c7-5216-bda3-581e389f090b"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "U1") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 71.12 134.62) (xy 71.12 129.54))
+		(stroke (width 0) (type default))
+		(uuid "4b757142-116e-5b7b-9426-8c8e6471925b")
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 71.12 129.54 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "ff868f91-c3d3-5b2c-a53e-1f935ca6f2c1")
+		(property "Reference" "#PWR010" (at 71.12 125.73 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "+5V" (at 71.12 125.73 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 71.12 129.54 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 71.12 129.54 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 71.12 129.54 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "3bf5164c-8707-535f-b0a9-71287fe21846"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR010") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C")
+		(at 58.42 142.24 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "7e665eeb-86a4-5a90-b287-5363bc1462d8")
+		(property "Reference" "C1" (at 53.34 140.97 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "100nF" (at 53.34 143.51 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 58.42 142.24 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 58.42 142.24 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Desacoplamento HF do LM35" (at 58.42 142.24 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "a9ac1b96-a8b3-5b5a-a2a0-be25ffdf895f"))
+		(pin "2" (uuid "85c95422-50f9-5bce-be63-0cbb16d24679"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "C1") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 71.12 132.08) (xy 58.42 132.08))
+		(stroke (width 0) (type default))
+		(uuid "262ba6e9-8567-5296-8514-0500342e0f15")
+	)
+	(wire (pts (xy 58.42 132.08) (xy 58.42 138.43))
+		(stroke (width 0) (type default))
+		(uuid "9455f1f1-9f74-5066-b0d6-e9b666f865e9")
+	)
+	(junction (at 71.12 132.08) (diameter 0) (color 0 0 0 0) (uuid "abaaf55f-9da6-5d4d-b330-bf8a391a11ed"))
+	(wire (pts (xy 71.12 149.86) (xy 71.12 154.94))
+		(stroke (width 0) (type default))
+		(uuid "7600ce02-0f03-54f6-a622-68fd689db018")
+	)
+	(wire (pts (xy 58.42 146.05) (xy 58.42 154.94))
+		(stroke (width 0) (type default))
+		(uuid "d81991a2-754b-511c-b42f-9e87da803ead")
+	)
+	(wire (pts (xy 58.42 154.94) (xy 71.12 154.94))
+		(stroke (width 0) (type default))
+		(uuid "aef2a89f-54e1-5f26-9d06-6c47855be873")
+	)
+	(junction (at 71.12 154.94) (diameter 0) (color 0 0 0 0) (uuid "87676e66-994b-5576-bd05-05539f8ea7f7"))
+	(symbol
+		(lib_id "power:GND")
+		(at 71.12 160.02 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "58186246-d8c9-5c29-aa27-f826e8d733d8")
+		(property "Reference" "#PWR011" (at 71.12 156.21 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "GND" (at 71.12 163.83 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 71.12 160.02 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 71.12 160.02 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 71.12 160.02 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "d75cd77f-f652-5e98-bc2f-84711cdc99b9"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR011") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 71.12 154.94) (xy 71.12 160.02))
+		(stroke (width 0) (type default))
+		(uuid "cd51c9ea-9792-5ab9-aca4-964cf04ecef0")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 83.82 149.86 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "f74c688d-9e40-5e9b-b14c-e5a6a8c8dab2")
+		(property "Reference" "R1" (at 87.63 148.59 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "100k" (at 87.63 151.13 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 83.82 149.86 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 83.82 149.86 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Pull-down deteccao de sensor aberto" (at 83.82 149.86 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "7e03d00e-8840-578a-bb0d-2f3857e204ee"))
+		(pin "2" (uuid "cb97471a-14bd-5c89-a949-e999103f264e"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "R1") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 81.28 142.24) (xy 83.82 142.24))
+		(stroke (width 0) (type default))
+		(uuid "23587520-b710-5546-9770-4bfd349b44a0")
+	)
+	(wire (pts (xy 83.82 142.24) (xy 83.82 146.05))
+		(stroke (width 0) (type default))
+		(uuid "920b5c39-cff2-5037-a16e-071750e93686")
+	)
+	(wire (pts (xy 83.82 153.67) (xy 83.82 154.94))
+		(stroke (width 0) (type default))
+		(uuid "0b350631-4d4d-5695-9f4b-2dbf559b57de")
+	)
+	(wire (pts (xy 83.82 154.94) (xy 71.12 154.94))
+		(stroke (width 0) (type default))
+		(uuid "eadc28e1-2a81-5196-8f83-ba0eedbb50d3")
+	)
+	(junction (at 83.82 142.24) (diameter 0) (color 0 0 0 0) (uuid "12074b33-7152-5cd8-8693-f9cd65bf7286"))
+	(wire (pts (xy 83.82 142.24) (xy 88.9 142.24))
+		(stroke (width 0) (type default))
+		(uuid "f1ca6e38-a96a-5cc8-935f-a763d9e1b898")
+	)
+	(label "LM35_A0" (at 88.9 142.24 0)
+		(effects (font (size 1.27 1.27)) (justify left bottom))
+		(uuid "63419d80-d568-57b9-bee7-95b53d29c43a")
+	)
+	(text "ADC0 com Vref interno de 1,1 V (0..110 C). Falha (<5C ou >105C) forca cooler 100% e tampa aberta." (at 17.78 187.96 0)
+		(effects (font (size 1.1 1.1)) (justify left))
+		(uuid "a6645246-881d-5835-9b34-789120af9ce2")
+	)
+	(rectangle (start 142.24 15.24) (end 261.62 193.04)
+		(stroke (width 0.254) (type dash) (color 80 100 130 1))
+		(fill (type none))
+		(uuid "a3123f25-5738-5433-b8f6-67ee20f6db77")
+	)
+	(text "3. CONTROLADOR — ARDUINO UNO (ATmega328P, 12/20 PINOS)" (at 144.78 19.74 0)
+		(effects (font (size 2.0 2.0) bold) (justify left))
+		(uuid "9b27a48d-e90f-5136-8996-ec56048289a3")
+	)
+	(symbol
+		(lib_id "MCU_Module:Arduino_UNO_R3")
+		(at 203.2 106.68 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "fcfe282a-e49a-5e5e-8c4f-bcac1962b246")
+		(property "Reference" "A1" (at 187.96 78.74 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "Arduino_UNO_R3" (at 220.98 137.16 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 203.2 106.68 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 203.2 106.68 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "ATmega328P 16 MHz bare metal C11" (at 203.2 106.68 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "ad3bbfca-2cb5-58a2-bc57-0a98bcfaa07a"))
+		(pin "2" (uuid "b0c6d6f0-c538-5bb0-bb98-a965358be317"))
+		(pin "3" (uuid "27187588-4436-5f5a-be09-476a4140c3c7"))
+		(pin "4" (uuid "d63d90c6-6e76-53d8-a0fd-3b0a89a153f2"))
+		(pin "5" (uuid "f1504510-4862-5858-b3cd-16370b946d72"))
+		(pin "6" (uuid "99cca84d-14f0-587c-b15e-5974d6bf595c"))
+		(pin "7" (uuid "7a162d0d-81b0-5d4b-b9d0-750bb73e9408"))
+		(pin "8" (uuid "3fdc9305-58dd-5e01-bab3-022b712158b1"))
+		(pin "9" (uuid "ec74f37f-50e6-5743-a56c-2172c20aad0d"))
+		(pin "10" (uuid "8bbddc3c-ed0d-53df-94bc-798e7e05cf22"))
+		(pin "11" (uuid "8e37d665-2115-562b-8d17-998781b4cdd8"))
+		(pin "12" (uuid "09f1fe59-1693-595e-afa3-8ad36c541712"))
+		(pin "13" (uuid "e927d351-d289-565b-96e3-40209e036b03"))
+		(pin "14" (uuid "549e79d3-1792-5545-b99e-7c4bf8abcde4"))
+		(pin "15" (uuid "b4f47e82-f2d1-584d-8236-97e8b2697d41"))
+		(pin "16" (uuid "b03d2a91-0de8-5cb5-b09a-8707138a9911"))
+		(pin "17" (uuid "12fb33ed-6dfc-5ee0-942c-4bcf13e4428f"))
+		(pin "18" (uuid "4e7336c0-e532-5fd5-8dfa-19bca84056d5"))
+		(pin "19" (uuid "e971cd04-16f2-5652-a3bf-e148866dd0ac"))
+		(pin "20" (uuid "f9802748-1bd3-558e-a952-d5296d96f851"))
+		(pin "21" (uuid "be7bb584-d69d-5f80-9588-62bb8148ef78"))
+		(pin "22" (uuid "c9a235fb-309a-5eac-9084-39792d13ba76"))
+		(pin "23" (uuid "65bd833a-e49c-5d6a-a06f-6ca0bc849e69"))
+		(pin "24" (uuid "5086b421-d122-5ff0-9205-d1860b1e58eb"))
+		(pin "25" (uuid "abd45d5a-cf2c-5121-b314-007904cc67a6"))
+		(pin "26" (uuid "71f76fd6-c118-51a2-bf31-f489e516973a"))
+		(pin "27" (uuid "3758824a-02f4-5126-87b5-3650a59be5e6"))
+		(pin "28" (uuid "dceaea20-2672-52ec-883d-4edfd9482289"))
+		(pin "29" (uuid "88c26a33-027b-57f8-add4-4aacd530133e"))
+		(pin "30" (uuid "14fad899-d20e-5d65-be47-294123aa3cb7"))
+		(pin "31" (uuid "a0a62503-a888-557b-85a1-0a6cf08835de"))
+		(pin "32" (uuid "ceb5147c-662a-53fb-949c-fdabc9a35ffe"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "A1") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 208.28 81.28) (xy 208.28 76.2))
+		(stroke (width 0) (type default))
+		(uuid "2147a79c-ea87-50ee-b88a-42fa32fc0230")
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 208.28 76.2 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "7369a5b6-996c-5f31-bfaa-ebe52a7db6d2")
+		(property "Reference" "#PWR012" (at 208.28 72.39 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "+5V" (at 208.28 72.39 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 208.28 76.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 208.28 76.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 208.28 76.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "ffafa7e7-5293-5ea8-a0e0-dd2cb823c685"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR012") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 200.66 134.62) (xy 200.66 139.7))
+		(stroke (width 0) (type default))
+		(uuid "be4cbe4b-e5c7-5a0e-b299-1824ba011933")
+	)
+	(wire (pts (xy 203.2 134.62) (xy 203.2 139.7))
+		(stroke (width 0) (type default))
+		(uuid "2b1e6286-bb26-5244-a9e7-022ed60f4a2b")
+	)
+	(wire (pts (xy 205.74 134.62) (xy 205.74 139.7))
+		(stroke (width 0) (type default))
+		(uuid "57b5b3b5-0d18-58db-a49a-472a24dca7e0")
+	)
+	(wire (pts (xy 200.66 139.7) (xy 205.74 139.7))
+		(stroke (width 0) (type default))
+		(uuid "e7ac4670-c4f5-5d36-ad6f-75d89e466b47")
+	)
+	(junction (at 203.2 139.7) (diameter 0) (color 0 0 0 0) (uuid "d4c80dd7-db3a-55c8-9f58-f840c5358237"))
+	(symbol
+		(lib_id "power:GND")
+		(at 203.2 144.78 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "4ed6d8b0-727f-5a74-bc70-0e781b77615b")
+		(property "Reference" "#PWR013" (at 203.2 140.97 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "GND" (at 203.2 148.59 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 203.2 144.78 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 203.2 144.78 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 203.2 144.78 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "51f47801-29b6-560a-b7c5-f3f877b04d42"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR013") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 203.2 139.7) (xy 203.2 144.78))
+		(stroke (width 0) (type default))
+		(uuid "3182f192-8be5-54e9-9f4b-4ab534736bca")
+	)
+	(no_connect (at 193.04 127.0) (uuid "afb76860-430d-5897-a96c-4e1e1dfbbe4c"))
+	(no_connect (at 215.9 96.52) (uuid "1cac2325-1b6f-5363-8359-cac180fb48e6"))
+	(no_connect (at 215.9 91.44) (uuid "518a2e07-7fee-58b0-927d-7a211ca022f4"))
+	(no_connect (at 205.74 81.28) (uuid "cba14573-74d2-5414-8aa4-654ab9d88f26"))
+	(no_connect (at 200.66 81.28) (uuid "e42b41ff-12ab-5627-9547-6df36a7d1a91"))
+	(no_connect (at 215.9 111.76) (uuid "1a5946ac-39bc-5bcc-a195-67cf2a4c8453"))
+	(no_connect (at 215.9 114.3) (uuid "68318c00-a76e-5a3c-9117-64284393464e"))
+	(no_connect (at 190.5 104.14) (uuid "fce8a7b5-61dc-5396-a323-ff67723bd4cb"))
+	(no_connect (at 190.5 106.68) (uuid "1392d83f-7b92-5fc4-a250-0c31a88669d6"))
+	(no_connect (at 190.5 109.22) (uuid "9ebb5928-7423-5d4a-a5e7-d4a080244a8c"))
+	(no_connect (at 190.5 111.76) (uuid "d5be0c98-0cb2-5919-bc50-e4a46d2e41e0"))
+	(no_connect (at 190.5 121.92) (uuid "33b93011-0ca0-5cb7-af59-b6e87b51f0a9"))
+	(no_connect (at 190.5 124.46) (uuid "7e6698ef-342e-5037-9c36-10b41cfff488"))
+	(no_connect (at 215.9 101.6) (uuid "791aaf76-f35e-5d37-8e88-a2990b3db4d8"))
+	(no_connect (at 215.9 124.46) (uuid "1ad07c26-7dce-5d8f-b31d-9726687b7969"))
+	(no_connect (at 215.9 127.0) (uuid "c1250c1d-3139-507f-a9b2-931180b7dd13"))
+	(wire (pts (xy 190.5 91.44) (xy 172.72 91.44))
+		(stroke (width 0) (type default))
+		(uuid "790d39a4-9d5c-5450-97b0-13ccc61e57f9")
+	)
+	(label "UART_RX_D0" (at 172.72 91.44 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "83559fb8-c470-5748-b320-cd062ad86571")
+	)
+	(wire (pts (xy 190.5 93.98) (xy 172.72 93.98))
+		(stroke (width 0) (type default))
+		(uuid "18b7ccb7-f927-5061-99a0-25f7dfd292fd")
+	)
+	(label "UART_TX_D1" (at 172.72 93.98 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "89a14293-28c3-5d00-8d3b-a9f81e11ec70")
+	)
+	(wire (pts (xy 190.5 96.52) (xy 172.72 96.52))
+		(stroke (width 0) (type default))
+		(uuid "ac986aa4-98ab-5ca7-a256-1ee9269f7f44")
+	)
+	(label "ENC_CLK_D2" (at 172.72 96.52 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "9c3f1ef3-6c17-5aad-862a-24c7ad19945f")
+	)
+	(wire (pts (xy 190.5 99.06) (xy 172.72 99.06))
+		(stroke (width 0) (type default))
+		(uuid "eba507b3-4d0d-5265-bd4e-d9cb66b51f81")
+	)
+	(label "ENC_DT_D3" (at 172.72 99.06 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "2ec13242-8159-5aa6-9361-e29b5f470611")
+	)
+	(wire (pts (xy 190.5 101.6) (xy 172.72 101.6))
+		(stroke (width 0) (type default))
+		(uuid "7c75e5ed-7d55-5f77-b160-2e71c0f187c4")
+	)
+	(label "ENC_SW_D4" (at 172.72 101.6 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "eaba98d4-78d9-50f1-ab79-fc9287e98418")
+	)
+	(wire (pts (xy 190.5 114.3) (xy 172.72 114.3))
+		(stroke (width 0) (type default))
+		(uuid "1500f0f4-5f65-5900-91c6-afa1827d9dc4")
+	)
+	(label "FAN_TACH_D9" (at 172.72 114.3 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "d36f336f-a31f-5997-a628-b2293966c3e0")
+	)
+	(wire (pts (xy 190.5 116.84) (xy 172.72 116.84))
+		(stroke (width 0) (type default))
+		(uuid "ed30ac7f-f93a-50ae-b08e-64ba9f6dd936")
+	)
+	(label "FAN_PWM_D10" (at 172.72 116.84 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "5c8efdf0-2c14-5983-a951-2878ad6652d1")
+	)
+	(wire (pts (xy 190.5 119.38) (xy 172.72 119.38))
+		(stroke (width 0) (type default))
+		(uuid "555592ae-f39d-5601-b676-b07b32e3e779")
+	)
+	(label "SERVO_PWM_D11" (at 172.72 119.38 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "027ce4f0-f59a-537f-8a99-98eb0c58b4e7")
+	)
+	(wire (pts (xy 215.9 106.68) (xy 233.68 106.68))
+		(stroke (width 0) (type default))
+		(uuid "039bc3de-fdd9-580e-b089-476c98884fda")
+	)
+	(label "LM35_A0" (at 233.68 106.68 0)
+		(effects (font (size 1.27 1.27)) (justify left bottom))
+		(uuid "be602fea-87a3-57ec-9293-60362e006e4c")
+	)
+	(wire (pts (xy 215.9 109.22) (xy 233.68 109.22))
+		(stroke (width 0) (type default))
+		(uuid "4920b79e-8cfb-56a4-973b-a37f7eb1dd75")
+	)
+	(label "DOOR_SW_A1" (at 233.68 109.22 0)
+		(effects (font (size 1.27 1.27)) (justify left bottom))
+		(uuid "fc4af9c3-30bd-5b90-9840-dfca21bbd602")
+	)
+	(wire (pts (xy 215.9 116.84) (xy 233.68 116.84))
+		(stroke (width 0) (type default))
+		(uuid "bbc86821-20d9-533d-9f81-734cd6cd2ab3")
+	)
+	(label "I2C_SDA_A4" (at 233.68 116.84 0)
+		(effects (font (size 1.27 1.27)) (justify left bottom))
+		(uuid "3b3c947c-3711-55e4-812f-0d829284d7a1")
+	)
+	(wire (pts (xy 215.9 119.38) (xy 233.68 119.38))
+		(stroke (width 0) (type default))
+		(uuid "78b07a6e-f3c9-58f4-b745-cdadbf362aa6")
+	)
+	(label "I2C_SCL_A5" (at 233.68 119.38 0)
+		(effects (font (size 1.27 1.27)) (justify left bottom))
+		(uuid "7460db18-8693-5446-a021-b50608d722f5")
+	)
+	(text "Timer0: 1ms | Timer1: Fan 25kHz (D10) | Timer2: Servo 50Hz (D11) | I2C: A4/A5 | Livres: D5-D8, D12, D13, A2, A3" (at 144.78 187.96 0)
+		(effects (font (size 1.02 1.02)) (justify left))
+		(uuid "876b8bbf-7d98-5947-9e1d-1f807661a3f1")
+	)
+	(rectangle (start 269.24 15.24) (end 403.86 86.36)
+		(stroke (width 0.254) (type dash) (color 80 100 130 1))
+		(fill (type none))
+		(uuid "9bff7c19-06ab-5f18-a14b-12bf67c41cb4")
+	)
+	(text "4. GATEWAY IOT — ESP32 + DIVISOR UART (5V -> 3,3V)" (at 271.78 19.74 0)
+		(effects (font (size 2.0 2.0) bold) (justify left))
+		(uuid "3894843a-6702-53f2-89cf-b688cb973251")
+	)
+	(symbol
+		(lib_id "Camara:NodeMCU_ESP-32S")
+		(at 363.22 48.26 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "1ee48f5e-ee6f-55d9-bf55-da1e5bf8dfba")
+		(property "Reference" "U3" (at 378.46 43.18 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "NodeMCU_ESP-32S" (at 383.54 50.8 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 363.22 48.26 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 363.22 48.26 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "ESP32 NodeMCU 38 pinos (Wi-Fi WPA2-PSK/PEAP + MQTT)" (at 363.22 48.26 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "182d990c-d130-5fc5-beff-840a6425edfc"))
+		(pin "2" (uuid "b964c4c3-5af7-535b-aca5-6f67cc959f86"))
+		(pin "3" (uuid "ab694cee-c317-5b5f-8ec6-04200285d9aa"))
+		(pin "4" (uuid "0d38a8a3-dd1c-5762-85e7-b487018e079e"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "U3") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 363.22 35.56) (xy 363.22 33.02))
+		(stroke (width 0) (type default))
+		(uuid "21bd215d-9e65-51f5-a2e0-45dd45f00459")
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 363.22 33.02 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "251800a7-f6fa-5d05-9c9c-802cf65a7648")
+		(property "Reference" "#PWR014" (at 363.22 29.21 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "+5V" (at 363.22 29.21 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 363.22 33.02 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 363.22 33.02 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 363.22 33.02 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "1eedd94b-4a27-5c70-bc3c-77650ef56615"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR014") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 363.22 60.96) (xy 363.22 66.04))
+		(stroke (width 0) (type default))
+		(uuid "b5a85ce9-5970-5b34-b8ea-41fe59e18e91")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 363.22 66.04 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "38f4c185-d3c4-5499-9800-dc5a2f96f936")
+		(property "Reference" "#PWR015" (at 363.22 62.23 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "GND" (at 363.22 69.85 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 363.22 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 363.22 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 363.22 66.04 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "4a14fd1a-a52a-54fd-8bdc-6059ee12de64"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR015") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 312.42 45.72 90)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "480c32ec-c33a-5c28-ab00-5f4709c73591")
+		(property "Reference" "R3" (at 312.42 41.91 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "1k" (at 312.42 49.53 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 312.42 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 312.42 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Divisor UART 5V -> 3.3V (serie)" (at 312.42 45.72 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "9987734f-6d9a-5cc1-a396-d1ba098408d4"))
+		(pin "2" (uuid "5b6e8e1b-2c73-5168-862b-b92ef54145bd"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "R3") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 332.74 58.42 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "b1b86aa1-6cd5-5707-aa3f-da34b25291b0")
+		(property "Reference" "R4" (at 336.55 57.15 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "2k" (at 336.55 59.69 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 332.74 58.42 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 332.74 58.42 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Divisor UART 5V -> 3.3V (para GND)" (at 332.74 58.42 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "7bb79552-1a56-5b3b-b2c0-292c31ef0c27"))
+		(pin "2" (uuid "f8f5e1ef-595e-5d71-ac51-d15fad8cecb4"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "R4") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 308.61 45.72) (xy 293.37 45.72))
+		(stroke (width 0) (type default))
+		(uuid "7bde4ace-9e73-5e62-88b6-e1cdbc81a2e9")
+	)
+	(label "UART_TX_D1" (at 293.37 45.72 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "b54e13af-8369-5a6a-ac49-beb165b0b1de")
+	)
+	(wire (pts (xy 316.23 45.72) (xy 350.52 45.72))
+		(stroke (width 0) (type default))
+		(uuid "8c0824f3-5fe1-5a0d-8c21-c57f0706a6ca")
+	)
+	(wire (pts (xy 332.74 45.72) (xy 332.74 54.61))
+		(stroke (width 0) (type default))
+		(uuid "431d955a-7fad-562a-86f7-8e5972a38f68")
+	)
+	(junction (at 332.74 45.72) (diameter 0) (color 0 0 0 0) (uuid "baeb6783-aa46-5701-b532-d76c0aa7838a"))
+	(symbol
+		(lib_id "power:GND")
+		(at 332.74 67.31 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "d64e2115-4da6-56b9-8094-a1ca796de6ce")
+		(property "Reference" "#PWR016" (at 332.74 63.5 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "GND" (at 332.74 71.12 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 332.74 67.31 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 332.74 67.31 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 332.74 67.31 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "95cc8f22-67a1-55b4-a44e-c40c1a890547"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR016") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 332.74 62.23) (xy 332.74 67.31))
+		(stroke (width 0) (type default))
+		(uuid "ec35e2e9-5911-5f3e-aca7-1c04f8594cdd")
+	)
+	(wire (pts (xy 350.52 50.8) (xy 325.12 50.8))
+		(stroke (width 0) (type default))
+		(uuid "265f6fbb-fbcd-5cc1-908e-d54cae6d5d90")
+	)
+	(label "UART_RX_D0" (at 325.12 50.8 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "d06bab42-7d76-5936-884e-d5ee8ac3b6e9")
+	)
+	(text "UART2 @ 38400 bps (NMEA *CS). Desconectar D0 ao gravar o Uno." (at 274.32 81.28 0)
+		(effects (font (size 1.15 1.15)) (justify left))
+		(uuid "3a69ef8c-0d6f-55c5-882b-f489e0734eee")
+	)
+	(rectangle (start 269.24 91.44) (end 403.86 154.94)
+		(stroke (width 0.254) (type dash) (color 80 100 130 1))
+		(fill (type none))
+		(uuid "290002cb-d24e-5410-a60b-311b88bcc466")
+	)
+	(text "5. ATUADOR — COOLER DELTA QUR0812SH (80mm, 4 FIOS)" (at 271.78 95.94 0)
+		(effects (font (size 2.0 2.0) bold) (justify left))
+		(uuid "05b8e88f-e6b0-5c6b-ac96-12bf3d2415f5")
+	)
+	(symbol
+		(lib_id "Motor:Fan_Tacho_PWM")
+		(at 365.76 121.92 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "ed10ccaa-1508-5bc9-ba5d-3420493a43af")
+		(property "Reference" "M1" (at 378.46 116.84 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "Delta_QUR0812SH" (at 383.54 124.46 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 365.76 121.92 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 365.76 121.92 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "12V 0.50A 80mm Dell 5-pin (1:Amar Tac 2:Verm +12V 3:Preto GND 4:Azul PWM)" (at 365.76 121.92 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "b7070d82-bcac-5e07-98e8-cd6350acf251"))
+		(pin "2" (uuid "32891483-4036-52d8-957f-52c596456775"))
+		(pin "3" (uuid "4f4625a9-b758-5133-8bf6-ef9fd84b929b"))
+		(pin "4" (uuid "e02b5772-9e38-5ac5-a240-cdf9448918d8"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "M1") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 365.76 114.3) (xy 365.76 109.22))
+		(stroke (width 0) (type default))
+		(uuid "d82d344f-c210-56d6-9ba5-4256697f8e98")
+	)
+	(symbol
+		(lib_id "power:+12V")
+		(at 365.76 109.22 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "d2cac6ca-6c11-5a4f-8926-c1bd459344be")
+		(property "Reference" "#PWR017" (at 365.76 105.41 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "+12V" (at 365.76 105.41 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 365.76 109.22 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 365.76 109.22 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 365.76 109.22 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "109b3143-e0e4-583a-835b-9be6da5c5a64"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR017") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 365.76 127.0) (xy 365.76 134.62))
+		(stroke (width 0) (type default))
+		(uuid "e122510e-3cec-56b1-b245-507c53c950af")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 365.76 134.62 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "6a25cfdf-49ad-5b87-8853-6edce23abbe4")
+		(property "Reference" "#PWR018" (at 365.76 130.81 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "GND" (at 365.76 138.43 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 365.76 134.62 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 365.76 134.62 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 365.76 134.62 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "7dd33425-fb3f-5279-b042-4437e8d201bf"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR018") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 330.2 119.38 90)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "056cb1e7-785e-5302-ab9d-f5d4fec029ca")
+		(property "Reference" "R7" (at 330.2 115.57 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "1k" (at 330.2 123.19 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 330.2 119.38 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 330.2 119.38 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Protecao tacometro coletor aberto" (at 330.2 119.38 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "a5ade20e-4bb7-5d8e-8bd2-5e6bce355cd2"))
+		(pin "2" (uuid "80a45f60-d40f-5ba0-816d-eef929db9f44"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "R7") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 334.01 119.38) (xy 358.14 119.38))
+		(stroke (width 0) (type default))
+		(uuid "1ab14d81-d1d9-564d-b32f-ade31a9f5561")
+	)
+	(wire (pts (xy 326.39 119.38) (xy 306.07 119.38))
+		(stroke (width 0) (type default))
+		(uuid "4fddc467-8746-5cb5-a274-3ad877127188")
+	)
+	(label "FAN_TACH_D9" (at 306.07 119.38 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "1eefd4b2-f7ed-5dee-b0f8-05fe83deeb18")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 340.36 124.46 90)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "a3549dc7-b496-5ac3-890c-dc53df9c4b3a")
+		(property "Reference" "R6" (at 340.36 120.65 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "100R" (at 340.36 128.27 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 340.36 124.46 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 340.36 124.46 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Serie PWM (2x100R = 200R)" (at 340.36 124.46 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "68fe45ba-97d5-5e91-a194-6620bd7e23d5"))
+		(pin "2" (uuid "77d2aeb1-ed63-5e09-8bd9-4c2f769ed580"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "R6") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 320.04 124.46 90)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "81e553c5-3133-5fc3-9cb2-a4b22b368c3e")
+		(property "Reference" "R5" (at 320.04 120.65 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "100R" (at 320.04 128.27 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 320.04 124.46 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 320.04 124.46 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Serie PWM (2x100R = 200R)" (at 320.04 124.46 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "de509e50-b30c-512e-a72a-005f35d5347e"))
+		(pin "2" (uuid "6a8de53c-d094-5166-9825-562cf7747745"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "R5") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 344.17 124.46) (xy 358.14 124.46))
+		(stroke (width 0) (type default))
+		(uuid "13717510-d314-5f2c-9030-2e4003de4d1f")
+	)
+	(wire (pts (xy 323.85 124.46) (xy 336.55 124.46))
+		(stroke (width 0) (type default))
+		(uuid "c6946d5e-5dd1-5a76-8d83-40be893baa86")
+	)
+	(wire (pts (xy 316.23 124.46) (xy 300.99 124.46))
+		(stroke (width 0) (type default))
+		(uuid "4106fa8c-21a7-57d8-8aa7-59137f69ae1d")
+	)
+	(label "FAN_PWM_D10" (at 300.99 124.46 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "ed96155b-6d0f-5b63-91d6-279c478f6f7b")
+	)
+	(text "Conector Dell 5 pinos: 1 Amarelo(Tac), 2 Vermelho(+12V), 3 Preto(GND), 4 Azul(PWM 25kHz), 5 vazio." (at 272.0 149.86 0)
+		(effects (font (size 1.05 1.05)) (justify left))
+		(uuid "21d8f7cf-4ead-5de0-8935-77344aa3b147")
+	)
+	(rectangle (start 15.24 200.66) (end 111.76 281.94)
+		(stroke (width 0.254) (type dash) (color 80 100 130 1))
+		(fill (type none))
+		(uuid "0bb925df-8a1e-5243-bafb-38d4cfd23e5a")
+	)
+	(text "6. DISPLAY — LCD 16x2 I2C" (at 17.78 205.16 0)
+		(effects (font (size 2.0 2.0) bold) (justify left))
+		(uuid "45f714b4-04cb-5de8-b78d-4a41abf3765e")
+	)
+	(symbol
+		(lib_id "Camara:LCD1602_I2C")
+		(at 63.5 241.3 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "e893778c-4263-5bed-91ca-0b203f4a08f1")
+		(property "Reference" "DS1" (at 80.01 236.22 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "LCD1602_I2C" (at 81.28 243.84 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 63.5 241.3 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 63.5 241.3 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "LCD 16x2 QAPASS 1602A + mochila I2C PCF8574 (0x27/0x3F)" (at 63.5 241.3 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "c503877b-90c8-5688-86f2-bba0f4303ac6"))
+		(pin "2" (uuid "ab1390b3-574b-5e95-b9c5-95d8f47be34b"))
+		(pin "3" (uuid "cb6e6d6d-5114-560f-9d67-b5c27cf4e262"))
+		(pin "4" (uuid "53a522a2-bac1-50ee-8c17-0acf792909e8"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "DS1") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 63.5 228.6) (xy 63.5 223.52))
+		(stroke (width 0) (type default))
+		(uuid "cfdaa807-2cad-5756-b819-1bdce6d7e5dd")
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 63.5 223.52 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "d9cd3f39-09f4-528b-9115-7cbe750e9936")
+		(property "Reference" "#PWR019" (at 63.5 219.71 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "+5V" (at 63.5 219.71 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 63.5 223.52 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 63.5 223.52 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 63.5 223.52 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "8030aaed-0072-56b4-9f0c-19d9afe27982"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR019") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 63.5 254.0) (xy 63.5 259.08))
+		(stroke (width 0) (type default))
+		(uuid "197176f3-f377-5501-9b09-699e73733d96")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 63.5 259.08 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "d0ce7491-84fb-5d98-9a00-3fdf1226e872")
+		(property "Reference" "#PWR020" (at 63.5 255.27 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "GND" (at 63.5 262.89 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 63.5 259.08 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 63.5 259.08 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 63.5 259.08 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "1ab2da6a-831e-5fdb-a56c-6ede6d8d5cda"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR020") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 48.26 238.76) (xy 33.02 238.76))
+		(stroke (width 0) (type default))
+		(uuid "51431fe8-6f88-5e78-b433-c21b662f8a23")
+	)
+	(label "I2C_SDA_A4" (at 33.02 238.76 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "79820135-3203-559f-9b2d-bc9daafea136")
+	)
+	(wire (pts (xy 48.26 243.84) (xy 33.02 243.84))
+		(stroke (width 0) (type default))
+		(uuid "8728b0cb-3d76-59fb-935f-90899ce42547")
+	)
+	(label "I2C_SCL_A5" (at 33.02 243.84 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "1f0c2a0d-a12c-5214-863b-5611a9fa8ae2")
+	)
+	(text "4 fios ao painel (5V, GND, SDA, SCL). Contraste na mochila." (at 17.78 276.86 0)
+		(effects (font (size 1.05 1.05)) (justify left))
+		(uuid "93e67af8-7e1c-5de6-ad2c-8e992697663f")
+	)
+	(rectangle (start 269.24 160.02) (end 403.86 241.3)
+		(stroke (width 0.254) (type dash) (color 80 100 130 1))
+		(fill (type none))
+		(uuid "d70d50e5-025c-58fb-959d-278495480957")
+	)
+	(text "7. ATUADOR — SERVO TAMPA (MG996R)" (at 271.78 164.52 0)
+		(effects (font (size 2.0 2.0) bold) (justify left))
+		(uuid "fd076951-6b5c-556b-8cc4-0c9861b27f7d")
+	)
+	(symbol
+		(lib_id "Motor:Motor_Servo")
+		(at 358.14 203.2 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "5194be05-c6a3-5c8d-bbdb-71b7818cd859")
+		(property "Reference" "M2" (at 358.14 193.04 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "MG996R" (at 358.14 213.36 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 358.14 203.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 358.14 203.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Servo TowerPro MG996R 6V (~11 kg.cm): 1 Laranja(PWM), 2 Vermelho(+6V), 3 Marrom(GND)" (at 358.14 203.2 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "796dcbc6-791a-5636-a40e-ca054d248525"))
+		(pin "2" (uuid "af0a3fdb-898d-5598-960e-774c5ae28d0c"))
+		(pin "3" (uuid "95940f44-dd61-5c50-bf64-b65fca9c4949"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "M2") (unit 1))
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 327.66 182.88 90)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "4ed26a13-963a-5235-9972-7a7f7a759d0b")
+		(property "Reference" "R8" (at 327.66 179.07 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "330R" (at 327.66 186.69 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 327.66 182.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 327.66 182.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Protecao pino D11 (sinal PWM 50 Hz servo)" (at 327.66 182.88 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "1acebfce-e3fb-5260-8291-fa27843b0f3e"))
+		(pin "2" (uuid "1910ff3d-901d-516c-af74-021f8ea67a6f"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "R8") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 350.52 200.66) (xy 347.98 200.66))
+		(stroke (width 0) (type default))
+		(uuid "05644b62-aa49-5aa9-a34c-adaff21403c7")
+	)
+	(wire (pts (xy 347.98 200.66) (xy 347.98 182.88))
+		(stroke (width 0) (type default))
+		(uuid "3ff524e9-a15c-5409-8c56-5063933b0a20")
+	)
+	(wire (pts (xy 347.98 182.88) (xy 331.47 182.88))
+		(stroke (width 0) (type default))
+		(uuid "1f2dab14-460b-5c06-a5d7-a9670e3728c7")
+	)
+	(wire (pts (xy 323.85 182.88) (xy 303.53 182.88))
+		(stroke (width 0) (type default))
+		(uuid "851616f9-d752-5d20-b5db-2504875c12dc")
+	)
+	(label "SERVO_PWM_D11" (at 303.53 182.88 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "2fa88ee8-b1d1-58b6-a8e2-d5bd95fb4a80")
+	)
+	(symbol
+		(lib_id "Device:C_Polarized")
+		(at 314.96 210.82 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "4d50fb4f-c722-56cb-aa6b-1d2d7e6221be")
+		(property "Reference" "C2" (at 307.34 209.55 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "470uF" (at 307.34 212.09 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 314.96 210.82 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 314.96 210.82 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Desacoplamento 470uF 16V picos de corrente do MG996R" (at 314.96 210.82 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "858eeb9a-9590-5fe7-8a6c-b0a31a8426ed"))
+		(pin "2" (uuid "4b53c8aa-e56a-5b6c-ae3a-cceab100f085"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "C2") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 350.52 203.2) (xy 327.66 203.2))
+		(stroke (width 0) (type default))
+		(uuid "d7826a91-a68d-56ba-8f24-5ed51bdec4b6")
+	)
+	(wire (pts (xy 327.66 203.2) (xy 314.96 203.2))
+		(stroke (width 0) (type default))
+		(uuid "8a3b2ef1-6163-5a25-84ee-aaa9f81002f4")
+	)
+	(wire (pts (xy 314.96 203.2) (xy 314.96 207.01))
+		(stroke (width 0) (type default))
+		(uuid "02160406-4ee6-5252-b214-3a55e8674af6")
+	)
+	(junction (at 327.66 203.2) (diameter 0) (color 0 0 0 0) (uuid "a8fa4f82-2e9d-594f-83b9-0608409365d5"))
+	(symbol
+		(lib_id "power:+6V")
+		(at 327.66 195.58 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "1555b5cf-ca75-5445-8071-186d8a2a5e05")
+		(property "Reference" "#PWR021" (at 327.66 191.77 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "+6V" (at 327.66 191.77 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 327.66 195.58 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 327.66 195.58 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 327.66 195.58 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "88298749-3ded-582f-a5f3-97a50b52c643"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR021") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 327.66 203.2) (xy 327.66 195.58))
+		(stroke (width 0) (type default))
+		(uuid "63eb41de-ee2e-5f53-8d6f-d05404ffe8c3")
+	)
+	(wire (pts (xy 350.52 205.74) (xy 337.82 205.74))
+		(stroke (width 0) (type default))
+		(uuid "5d57c1d2-54c7-52bf-8070-8c5238221fe3")
+	)
+	(wire (pts (xy 337.82 205.74) (xy 337.82 220.98))
+		(stroke (width 0) (type default))
+		(uuid "0a2c66e3-8302-59cd-872c-be2f96a0646a")
+	)
+	(wire (pts (xy 337.82 220.98) (xy 314.96 220.98))
+		(stroke (width 0) (type default))
+		(uuid "10c8056f-ccb0-582b-a8a1-84a2543c7a62")
+	)
+	(wire (pts (xy 314.96 220.98) (xy 314.96 214.63))
+		(stroke (width 0) (type default))
+		(uuid "b87938e1-5095-59c5-9bd6-16b6b9319793")
+	)
+	(junction (at 327.66 220.98) (diameter 0) (color 0 0 0 0) (uuid "b7baa506-6052-50f6-af14-24b9cdb252c6"))
+	(symbol
+		(lib_id "power:GND")
+		(at 327.66 226.06 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "7478a5e1-e63b-546f-be3a-d2bd150b7c5d")
+		(property "Reference" "#PWR022" (at 327.66 222.25 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "GND" (at 327.66 229.87 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 327.66 226.06 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 327.66 226.06 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 327.66 226.06 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "4cfba89f-af37-5308-911c-e2f907167c4d"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR022") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 327.66 220.98) (xy 327.66 226.06))
+		(stroke (width 0) (type default))
+		(uuid "8feec3b9-c614-5dda-b636-32f357104cbe")
+	)
+	(text "Alimentacao direta da fonte (6,0V/2,5A): nao passar pela protoboard nem dividir 5V." (at 272.0 236.22 0)
+		(effects (font (size 1.05 1.05)) (justify left))
+		(uuid "57dfb7bc-ef61-5257-8325-f1fff3284075")
+	)
+	(rectangle (start 119.38 200.66) (end 261.62 281.94)
+		(stroke (width 0.254) (type dash) (color 80 100 130 1))
+		(fill (type none))
+		(uuid "24fce9b3-41e6-50c1-8ae9-7e713fdbaa1d")
+	)
+	(text "8. ENTRADAS — ENCODER + FIM DE CURSO" (at 121.92 205.16 0)
+		(effects (font (size 2.0 2.0) bold) (justify left))
+		(uuid "f52c8153-a29b-5b0d-9619-32b8b4400f90")
+	)
+	(symbol
+		(lib_id "Device:RotaryEncoder_Switch")
+		(at 160.02 236.22 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "68422b98-af67-5171-8a88-0f9ce582165f")
+		(property "Reference" "SW1" (at 160.02 227.33 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "Encoder" (at 160.02 246.38 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 160.02 236.22 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 160.02 236.22 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Encoder rotativo com botao (pull-ups internos no Uno)" (at 160.02 236.22 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "A" (uuid "d499c43c-7193-5f25-ae06-ca748ee5f71d"))
+		(pin "B" (uuid "05e54aa1-449d-50f6-8082-a1fc08599a6d"))
+		(pin "C" (uuid "bccd195c-e417-5b15-8e9c-9bb5f9db7c65"))
+		(pin "S1" (uuid "7673e155-7444-5f19-b41a-034696c4858e"))
+		(pin "S2" (uuid "e936f1ea-5e3c-5b2f-8c2b-2dbff75f04b2"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "SW1") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 152.4 233.68) (xy 137.16 233.68))
+		(stroke (width 0) (type default))
+		(uuid "5b3a9c42-5fb5-56a2-8d4c-e2c1ff959cd7")
+	)
+	(label "ENC_CLK_D2" (at 137.16 233.68 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "ed33d43a-1cbb-5e21-9494-9f197b5ac47d")
+	)
+	(wire (pts (xy 152.4 238.76) (xy 137.16 238.76))
+		(stroke (width 0) (type default))
+		(uuid "f1f31175-43af-5dc7-ba31-54f2129222c1")
+	)
+	(label "ENC_DT_D3" (at 137.16 238.76 180)
+		(effects (font (size 1.27 1.27)) (justify right bottom))
+		(uuid "edfb0462-4ff4-5ff3-938a-7b0c053d5e0b")
+	)
+	(wire (pts (xy 152.4 236.22) (xy 147.32 236.22))
+		(stroke (width 0) (type default))
+		(uuid "540070d8-1ba4-562b-9ebc-798e06f46d56")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 147.32 248.92 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "fbe9da14-01d9-5b0e-8101-10b9276eb459")
+		(property "Reference" "#PWR023" (at 147.32 245.11 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "GND" (at 147.32 252.73 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 147.32 248.92 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 147.32 248.92 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 147.32 248.92 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "2e57b835-3617-5d22-ba84-b7d000ece4a8"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR023") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 147.32 236.22) (xy 147.32 248.92))
+		(stroke (width 0) (type default))
+		(uuid "bf20d615-47c5-5e8b-8cfd-9085ec131875")
+	)
+	(wire (pts (xy 167.64 233.68) (xy 182.88 233.68))
+		(stroke (width 0) (type default))
+		(uuid "ed1cbb48-548b-5f2b-9b38-141238c30d21")
+	)
+	(label "ENC_SW_D4" (at 182.88 233.68 0)
+		(effects (font (size 1.27 1.27)) (justify left bottom))
+		(uuid "c8fe2c29-251a-5d1a-9ca6-356249287b03")
+	)
+	(wire (pts (xy 167.64 238.76) (xy 172.72 238.76))
+		(stroke (width 0) (type default))
+		(uuid "fe09c74c-8bc6-5d0f-9fd2-a74654bba41c")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 172.72 246.38 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "4633c131-b1a8-5e71-b49c-e1ad956b8d98")
+		(property "Reference" "#PWR024" (at 172.72 242.57 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "GND" (at 172.72 250.19 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 172.72 246.38 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 172.72 246.38 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 172.72 246.38 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "ece8094a-2703-5593-90ef-7e2617ef8760"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR024") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 172.72 238.76) (xy 172.72 246.38))
+		(stroke (width 0) (type default))
+		(uuid "73d0be12-dbef-5a56-8385-bfbd4d37c64f")
+	)
+	(symbol
+		(lib_id "Switch:SW_SPDT")
+		(at 223.52 246.38 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(uuid "ecffd91e-77b8-580e-a190-994e242a2ab8")
+		(property "Reference" "SW2" (at 223.52 240.03 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "KW4-3Z-3" (at 223.52 254.0 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 223.52 246.38 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 223.52 246.38 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "Fim de curso tampa: COM->GND, NC->A1 (LOW=aberta)" (at 223.52 246.38 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "93721646-9ded-55aa-910d-c8a28f48b588"))
+		(pin "2" (uuid "93268e5c-4af6-59c9-9de5-711f53ab3191"))
+		(pin "3" (uuid "7a6a0555-620b-542b-8625-60f5b86c91bf"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "SW2") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 218.44 246.38) (xy 213.36 246.38))
+		(stroke (width 0) (type default))
+		(uuid "a54d6722-b4f6-57e5-ae36-1754493b5445")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 213.36 251.46 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(dnp no)
+		(uuid "6a1760e2-1dc3-574f-8e0b-75935f5cd8b0")
+		(property "Reference" "#PWR025" (at 213.36 247.65 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Value" "GND" (at 213.36 255.27 0) (effects (font (size 1.27 1.27))))
+		(property "Footprint" "" (at 213.36 251.46 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Datasheet" "" (at 213.36 251.46 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(property "Description" "" (at 213.36 251.46 0) (effects (font (size 1.27 1.27)) (hide yes)))
+		(pin "1" (uuid "23b6b7b8-5564-55f5-bcf8-dcc9cac8f107"))
+		(instances
+			(project "camara-termica"
+				(path "/a1000000-0000-4000-8000-000000000001" (reference "#PWR025") (unit 1))
+			)
+		)
+	)
+	(wire (pts (xy 213.36 246.38) (xy 213.36 251.46))
+		(stroke (width 0) (type default))
+		(uuid "534ce539-c6ec-5065-9099-48c0c4073618")
+	)
+	(wire (pts (xy 228.6 243.84) (xy 241.3 243.84))
+		(stroke (width 0) (type default))
+		(uuid "fed4fc9f-0fe8-5764-befb-e5097e2c7461")
+	)
+	(label "DOOR_SW_A1" (at 241.3 243.84 0)
+		(effects (font (size 1.27 1.27)) (justify left bottom))
+		(uuid "b18751d3-9b11-5ae1-a992-1d8fabfcf317")
+	)
+	(no_connect (at 228.6 248.92) (uuid "475dbf7a-cf9f-5eed-a004-1f12cbb64e8f"))
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
+)

@@ -1,7 +1,6 @@
 #include "menu.h"
 #include "config.h"
 #include "safety.h"
-#include "sensor_fusion.h"
 #include "fan_monitor.h"
 #include <string.h>
 
@@ -165,48 +164,12 @@ void menu_format_lines(const menu_state_t *m,
                 put_str(line1, 0, "!! COOLER PARADO");
                 break;
             }
-            /* Avisos da redundância (controle segue com o sensor válido / mais quente) */
-            if (tel->warn & FUSION_S1_FAIL) {
-                put_str(line1, 0, "!! LM35 1 FALHOU");
-                break;
-            }
-            if (tel->warn & FUSION_S2_FAIL) {
-                put_str(line1, 0, "!! LM35 2 FALHOU");
-                break;
-            }
-            if (tel->warn & FUSION_DIVERGE) {
-                put_str(line1, 0, "!! LM35 DIVERG !");
-                break;
-            }
             p1 = put_str(line1, p1, "E:");
             p1 = put_fixed(line1, p1, pid->last_error, 1, true);
             p1 = put_str(line1, p1, " F:");
             p1 = put_int(line1, p1, tel->cooler_pct);
             p1 = put_str(line1, p1, tel->door_open ? "!P" : "% ");
             break;
-
-        case MENU_SCREEN_SENSORS: {
-            /* L0: "1:26.1 2:26.4"  L1: "dif:0.3C OK" */
-            p0 = put_str(line0, p0, "1:");
-            p0 = put_fixed(line0, p0, tel->t1_c, 1, false);
-            p0 = put_str(line0, p0, " 2:");
-            p0 = put_fixed(line0, p0, tel->t2_c, 1, false);
-            uint8_t failed = tel->warn & (FUSION_S1_FAIL | FUSION_S2_FAIL);
-            if (failed == (FUSION_S1_FAIL | FUSION_S2_FAIL)) {
-                put_str(line1, 0, "LM35 1 e 2 FALHA");
-            } else if (failed == FUSION_S1_FAIL) {
-                put_str(line1, 0, "LM35 1 FALHOU");
-            } else if (failed == FUSION_S2_FAIL) {
-                put_str(line1, 0, "LM35 2 FALHOU");
-            } else {
-                float diff = tel->t1_c - tel->t2_c;
-                if (diff < 0.0f) diff = -diff;
-                p1 = put_str(line1, p1, "dif:");
-                p1 = put_fixed(line1, p1, diff, 1, false);
-                p1 = put_str(line1, p1, (tel->warn & FUSION_DIVERGE) ? "C DIVERG" : "C OK");
-            }
-            break;
-        }
 
         case MENU_SCREEN_PID_TERMS:
             /* L0: "P:+24.5 I:+8.2  " */

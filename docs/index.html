@@ -369,19 +369,16 @@
       <div id="badgeMode" class="badge"><span class="dot"></span><span>Modo: --</span></div>
       <div id="badgeDoor" class="badge"><span class="dot"></span><span>Porta: --</span></div>
       <div id="badgeFault" class="badge"><span class="dot"></span><span>Segurança: --</span></div>
-      <div id="badgeSens" class="badge"><span class="dot"></span><span>LM35 1/2: --</span></div>
       <div id="badgeFan" class="badge"><span class="dot"></span><span>Cooler: --</span></div>
     </div>
   </header>
 
   <div id="fanAlert" class="sens-alert err" role="alert"></div>
-  <div id="sensAlert" class="sens-alert" role="alert"></div>
 
   <section class="kpi-grid">
     <div class="card">
-      <div class="kpi-label">Temperatura (conjunta dos 2 LM35)</div>
+      <div class="kpi-label">Temperatura (LM35 · A0)</div>
       <div class="kpi-value num" id="kpiTemp">-- °C</div>
-      <div class="kpi-sub num" id="kpiSensors">LM35 1: -- · LM35 2: -- · Δ --</div>
       <div class="kpi-sub num" id="kpiSp">Setpoint: -- °C</div>
     </div>
     <div class="card">
@@ -396,9 +393,10 @@
       <div class="bar-bg"><div class="bar-fill" id="barCooler"></div></div>
     </div>
     <div class="card">
-      <div class="kpi-label">Carga Térmica</div>
-      <div class="kpi-value">Lâmpada</div>
-      <div class="kpi-sub">Halógena sempre ligada (~7 W, fora da malha)</div>
+      <div class="kpi-label">Tampa / Servo MG996R (50 Hz)</div>
+      <div class="kpi-value num" id="kpiServo">-- %</div>
+      <div class="kpi-sub" id="kpiServoHint">Fechada · abre acima de 70% de cooler</div>
+      <div class="bar-bg"><div class="bar-fill" id="barServo"></div></div>
     </div>
   </section>
 
@@ -411,16 +409,6 @@
         </div>
         <div class="chart-wrap">
           <canvas id="chartTemp"></canvas>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-title">
-          <h2>Redundância: LM35 1 × LM35 2</h2>
-          <span>Aviso se Δ &gt; 2,0 °C por 1 s</span>
-        </div>
-        <div class="chart-wrap">
-          <canvas id="chartSens"></canvas>
         </div>
       </div>
 
@@ -486,7 +474,6 @@
           <div class="btn-row">
             <button id="btnToggleSim">Modo Simulação: --</button>
             <button id="btnToggleDoor" title="Só tem efeito no modo simulação; no modo real a porta vem do fim de curso">Simular Porta: --</button>
-            <button id="btnToggleSkew" title="Só no modo simulação: soma +3 °C ao LM35 2 para testar o aviso de divergência">Divergência LM35 2: OFF</button>
           </div>
         </div>
 
@@ -516,9 +503,7 @@
     let syncedOnce = false;
     let currentSim = 0;
     let currentDoor = 0;
-    let currentSkew = 0;
-    const FUSION_S1_FAIL = 1, FUSION_S2_FAIL = 2, FUSION_DIVERGE = 4, WARN_FAN_STALL = 8;
-    const DIVERGE_LIMIT_C = 2.0;   /* FUSION_DIVERGE_C do firmware */
+    const WARN_FAN_STALL = 8;
     let lastRxTime = 0;
 
     const $ = (id) => document.getElementById(id);
@@ -565,31 +550,6 @@
       }
     });
 
-    const chartSens = new Chart($("chartSens"), {
-      type: "line",
-      data: {
-        labels: [],
-        datasets: [
-          { label: "Conjunta (°C)", data: [], borderColor: "#38bdf8", tension: 0.25, pointRadius: 0, borderWidth: 2.5, yAxisID: "y" },
-          { label: "LM35 1 (°C)", data: [], borderColor: "#a3e635", tension: 0.25, pointRadius: 0, borderWidth: 1.4, yAxisID: "y" },
-          { label: "LM35 2 (°C)", data: [], borderColor: "#e879f9", tension: 0.25, pointRadius: 0, borderWidth: 1.4, yAxisID: "y" },
-          { label: "Δ |T1 − T2| (°C)", data: [], borderColor: "#f59e0b", borderDash: [4, 4], tension: 0.2, pointRadius: 0, borderWidth: 1.2, yAxisID: "yd" }
-        ]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: false,
-        plugins: { legend: { labels: { color: "#cbd5e1", boxWidth: 12 } } },
-        scales: {
-          x:  commonScales.x,
-          y:  { ...commonScales.y, title: { display: true, text: "°C", color: "#8b9bb4" } },
-          yd: { position: "right", min: 0, suggestedMax: 3, ticks: { color: "#f59e0b" },
-                grid: { drawOnChartArea: false }, title: { display: true, text: "Δ °C", color: "#f59e0b" } }
-        }
-      }
-    });
-
     const chartPid = new Chart($("chartPid"), {
       type: "line",
       data: {
@@ -622,49 +582,17 @@
 
     function currentSimFlag(d) { return Number(d.sim || 0) === 1; }
 
-    /* ---------------- Redundância dos LM35 ---------------- */
-    function updateSensorAlert(sens, fault, t1, t2, delta) {
-      const el = $("sensAlert");
-      let cls = "", html = "";
-      if ((sens & FUSION_S1_FAIL) && (sens & FUSION_S2_FAIL)) {
-        cls = "err";
-        html = "<strong>Os dois LM35 falharam.</strong>Sem medição confiável: PID parado e cooler forçado a 100%. Verifique a ligação dos sensores (A0 e A2).";
-        setBadge("badgeSens", "err", "LM35 1/2: FALHARAM");
-      } else if (sens & (FUSION_S1_FAIL | FUSION_S2_FAIL)) {
-        const bad = (sens & FUSION_S1_FAIL) ? 1 : 2, good = bad === 1 ? 2 : 1;
-        cls = "warn";
-        html = `<strong>LM35 ${bad} falhou (leitura fora de 5 a 105 °C).</strong>Sem redundância: o controle segue só com o LM35 ${good}. Verifique o fio do LM35 ${bad} (${bad === 1 ? "A0" : "A2"}).`;
-        setBadge("badgeSens", "warn", `LM35 ${bad}: FALHOU`);
-      } else if (sens & FUSION_DIVERGE) {
-        cls = "warn";
-        html = `<strong>Leituras discrepantes: LM35 1 = ${t1.toFixed(2)} °C, LM35 2 = ${t2.toFixed(2)} °C (Δ ${delta.toFixed(2)} °C &gt; ${DIVERGE_LIMIT_C.toFixed(1)} °C).</strong>Os sensores ficam lado a lado, então um deles provavelmente está com defeito ou mal posicionado. Por segurança o controle usa a maior leitura.`;
-        setBadge("badgeSens", "warn", "LM35 1/2: DIVERGENTES");
-      } else {
-        setBadge("badgeSens", "ok", fault === 1 ? "LM35 1/2: --" : `LM35 1/2: OK (Δ ${delta.toFixed(1)} °C)`);
-      }
-      el.className = "sens-alert" + (cls === "err" ? " err" : "");
-      el.innerHTML = html;
-      el.style.display = html ? "block" : "none";
-    }
-
     /* ---------------- Telemetria ---------------- */
     function onTelemetry(d) {
       lastRxTime = Date.now();
       const nowStr = new Date().toLocaleTimeString("pt-BR");
 
       const fault = Number(d.fault || 0);
-      const sens  = Number(d.warn || 0);   /* bits 1/2/4 = LM35, 8 = cooler parado */
+      const warn  = Number(d.warn || 0);
       const temp  = Number(d.temp);
-      const tempValid = temp > -90;   /* -99 = nenhum LM35 utilizável */
-      const t1 = Number(d.t1), t2 = Number(d.t2);
-      const s1ok = !(sens & FUSION_S1_FAIL), s2ok = !(sens & FUSION_S2_FAIL);
-      const delta = Math.abs(t1 - t2);
+      const tempValid = fault !== 1 && temp > 0 && temp < 110;
 
       $("kpiTemp").textContent = tempValid ? `${temp.toFixed(2)} °C` : "-- °C";
-      $("kpiSensors").textContent =
-        `LM35 1: ${s1ok ? t1.toFixed(2) : "falhou"} · LM35 2: ${s2ok ? t2.toFixed(2) : "falhou"}` +
-        (s1ok && s2ok ? ` · Δ ${delta.toFixed(2)} °C` : "");
-      updateSensorAlert(sens, fault, t1, t2, delta);
       $("kpiSp").textContent   = `Setpoint: ${Number(d.sp).toFixed(1)} °C`;
 
       const errVal = Number(d.err);
@@ -674,11 +602,11 @@
 
       $("kpiCooler").textContent = `${d.cooler} %`;
       const rpm = Number(d.rpm || 0);
-      const fanStall = (sens & WARN_FAN_STALL) !== 0;
+      const fanStall = (warn & WARN_FAN_STALL) !== 0;
       $("kpiRpm").textContent = `${rpm} rpm` + (currentSimFlag(d) ? " (estimado no modo SIM)" : "");
       const fanEl = $("fanAlert");
       if (fanStall) {
-        fanEl.innerHTML = `<strong>Cooler parado: comandado em ${d.cooler}%, mas o tacômetro marca ${rpm} rpm.</strong>Verifique os 12 V do CH2, o fio amarelo (tacômetro, D9) e se a hélice está livre. A lâmpada continua aquecendo: a proteção de sobretemperatura (75 °C) segue ativa.`;
+        fanEl.innerHTML = `<strong>Cooler parado: comandado em ${d.cooler}%, mas o tacômetro marca ${rpm} rpm.</strong>Verifique os 12 V (CH1 / MASTER), o fio amarelo (tacômetro, D9) e se a hélice está livre. A lâmpada continua aquecendo: a proteção de sobretemperatura (75 °C) segue ativa.`;
         fanEl.style.display = "block";
         setBadge("badgeFan", "err", "Cooler: PARADO");
       } else {
@@ -686,6 +614,17 @@
         setBadge("badgeFan", "ok", rpm > 0 ? `Cooler: ${rpm} rpm` : "Cooler: desligado");
       }
       $("barCooler").style.width = `${Math.min(100, Math.max(0, d.cooler))}%`;
+
+      const servoPct = Math.min(100, Math.max(0, Number(d.servo || 0)));
+      $("kpiServo").textContent = `${servoPct} %`;
+      $("barServo").style.width = `${servoPct}%`;
+      if (fault !== 0) {
+        $("kpiServoHint").textContent = "Exaustão de emergência (segurança)";
+      } else if (servoPct > 0) {
+        $("kpiServoHint").textContent = "Exaustão proporcional (cooler > 70%)";
+      } else {
+        $("kpiServoHint").textContent = "Fechada (cooler < 70% · lâmpada fora da malha)";
+      }
 
 
       $("termP").textContent = `${Number(d.p) >= 0 ? "+" : ""}${Number(d.p).toFixed(2)}`;
@@ -722,12 +661,7 @@
         $("inKd").value     = Number(d.kd).toFixed(2);
       }
 
-      $("btnToggleSkew").textContent = currentSkew ? "Divergência LM35 2: ON (+3 °C)" : "Divergência LM35 2: OFF";
-      $("btnToggleSkew").className   = currentSkew ? "danger active" : "";
-
       pushSeries(chartTemp, nowStr, [tempValid ? temp : null, Number(d.sp), errVal]);
-      pushSeries(chartSens, nowStr, [tempValid ? temp : null, s1ok ? t1 : null, s2ok ? t2 : null,
-                                     (s1ok && s2ok) ? delta : null]);
       pushSeries(chartPid, nowStr, [Number(d.p), Number(d.i), Number(d.d), Number(d.cooler)]);
     }
 
@@ -804,16 +738,6 @@
     $("btnToggleSim").addEventListener("click", () => {
       const next = currentSim ? 0 : 1;
       sendCmd({ sim: next }, next ? "Modo simulação ativado." : "Modo sensor LM35 ativado.");
-      currentSkew = 0;   /* o firmware zera o desvio ao trocar de modo */
-    });
-
-    $("btnToggleSkew").addEventListener("click", () => {
-      if (!currentSim) {
-        toast("A divergência simulada só funciona no modo simulação.", true);
-        return;
-      }
-      currentSkew = currentSkew ? 0 : 3;
-      sendCmd({ skew: currentSkew }, currentSkew ? "LM35 2 simulado com +3 °C (aviso em ~1 s)." : "Desvio do LM35 2 removido.");
     });
 
     $("btnToggleDoor").addEventListener("click", () => {

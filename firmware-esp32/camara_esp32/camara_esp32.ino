@@ -164,14 +164,12 @@ static void handleAtmegaFrame(String line) {
         return;
     }
 
-    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,t1,t2,warn,rpm
-     * temp = temperatura conjunta dos dois LM35; t1/t2 = leituras individuais;
-     * warn = bits 0x01 LM35 1 falhou, 0x02 LM35 2 falhou, 0x04 leituras divergentes,
-     *        0x08 cooler parado; rpm = rotação do cooler (tacômetro) */
-    String f[19];
+    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,warn,rpm,servo (17 campos)
+     * temp = LM35 (A0), warn = bit 0x08 cooler parado, rpm = tacômetro, servo = tampa % */
+    String f[18];
     int n = 0;
-    splitCsv(line, f, 19, n);
-    if (n < 18) {
+    splitCsv(line, f, 18, n);
+    if (n < 17) {
         Serial.println("[ATMEGA] Frame T incompleto");
         return;
     }
@@ -193,10 +191,9 @@ static void handleAtmegaFrame(String line) {
     doc["kd"]       = f[11].toFloat();
     doc["sim"]      = f[12].toInt();
     doc["fault"]    = f[13].toInt(); /* 0 OK, 1 falha LM35, 2 sobretemperatura */
-    doc["t1"]       = f[14].toFloat();
-    doc["t2"]       = f[15].toFloat();
-    doc["warn"]     = f[16].toInt();
-    doc["rpm"]      = f[17].toInt();
+    doc["warn"]     = f[14].toInt(); /* 0x08 cooler parado */
+    doc["rpm"]      = f[15].toInt();
+    doc["servo"]    = f[16].toInt();
     doc["rssi"]     = (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0;
     doc["uptime_s"] = millis() / 1000UL;
 
@@ -264,12 +261,6 @@ static void onMqttMessage(char *topic, byte *payload, unsigned int length) {
     if (doc["door"].is<int>() || doc["door"].is<bool>()) {
         int v = doc["door"].as<int>() ? 1 : 0;
         sendToAtmega(String("SET,DOOR,") + String(v));
-    }
-    if (doc["skew"].is<float>()) {
-        /* Modo SIM: desvio no LM35 2 para testar o aviso de divergência */
-        char cmd[32];
-        snprintf(cmd, sizeof(cmd), "SET,SKEW,%.2f", doc["skew"].as<float>());
-        sendToAtmega(cmd);
     }
     if (doc["reset_i"].as<bool>()) {
         sendToAtmega("RESET_I");
@@ -588,7 +579,7 @@ void setup() {
     mqtt.setCallback(onMqttMessage);
 
     delay(300);
-    Serial.println("\n[BOOT] ESP32 Camara Termica IoT v1.1 pronto.");
+    Serial.println("\n[BOOT] ESP32 Camara Termica IoT v2.0 pronto.");
     Serial.println("[BOOT] Comandos: STATUS, WIFI,<ssid>,<senha> ou WIFI_ENT,<ssid>,<user>,<senha>.");
     printStatus();
 }

@@ -25,4 +25,9 @@ safety_fault_t safety_update(safety_state_t *s, float temp_c);
  * Como a lâmpada não é controlável, qualquer falha força ventilação máxima. */
 float safety_cooler_cmd(safety_fault_t fault, float pid_out_pct);
 
+/* Comando final do servo da tampa (0..100% abertura): fechada enquanto o cooler
+ * segura abaixo de SERVO_START_COOLER_PCT, abre proporcionalmente acima disso,
+ * e abre 100% em qualquer falha térmica (exaustão de emergência). */
+float safety_servo_cmd(safety_fault_t fault, float cooler_pct);
+
 #endif /* SAFETY_H */

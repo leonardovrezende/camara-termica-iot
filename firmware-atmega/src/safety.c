@@ -55,3 +55,16 @@ float safety_cooler_cmd(safety_fault_t fault, float pid_out_pct) {
     if (pid_out_pct > 100.0f) return 100.0f;
     return pid_out_pct;
 }
+
+float safety_servo_cmd(safety_fault_t fault, float cooler_pct) {
+    if (fault != SAFETY_OK) {
+        return 100.0f;
+    }
+    if (cooler_pct <= SERVO_START_COOLER_PCT) {
+        return 0.0f;
+    }
+    if (cooler_pct >= 100.0f) {
+        return 100.0f;
+    }
+    return (cooler_pct - SERVO_START_COOLER_PCT) * 100.0f / (100.0f - SERVO_START_COOLER_PCT);
+}

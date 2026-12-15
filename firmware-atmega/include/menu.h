@@ -7,7 +7,6 @@
 
 typedef enum {
     MENU_SCREEN_STATUS = 0,
-    MENU_SCREEN_SENSORS,     /* LM35 1, LM35 2 e diferença */
     MENU_SCREEN_PID_TERMS,
     MENU_SCREEN_EDIT_SP,
     MENU_SCREEN_EDIT_KP,
@@ -25,14 +24,13 @@ typedef struct {
 } menu_state_t;
 
 typedef struct {
-    float   temp_c;
-    uint8_t cooler_pct;
-    bool    door_open;
-    bool    sim_mode;
-    uint8_t fault;      /* safety_fault_t (0 = OK) */
-    float   t1_c;       /* LM35 1 (A0) */
-    float   t2_c;       /* LM35 2 (A2) */
-    uint8_t warn;       /* bits FUSION_* (sensor_fusion.h) e WARN_FAN_STALL (fan_monitor.h) */
+    float    temp_c;
+    uint8_t  cooler_pct;
+    uint8_t  servo_pct;
+    bool     door_open;
+    bool     sim_mode;
+    uint8_t  fault;     /* safety_fault_t (0 = OK) */
+    uint8_t  warn;      /* WARN_FAN_STALL (fan_monitor.h) */
     uint16_t fan_rpm;   /* rotação medida pelo tacômetro */
 } menu_telemetry_t;
 

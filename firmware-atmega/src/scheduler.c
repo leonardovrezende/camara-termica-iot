@@ -1,4 +1,5 @@
 #include "scheduler.h"
+#include "actuators.h"
 #include "config.h"
 #include <avr/io.h>
 #include <avr/interrupt.h>
@@ -90,4 +91,5 @@ uint32_t scheduler_millis(void) {
 
 ISR(TIMER0_COMPA_vect) {
     scheduler_tick();
+    actuators_poll_tach_1ms();
 }

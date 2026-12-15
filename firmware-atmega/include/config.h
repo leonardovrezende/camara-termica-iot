@@ -17,34 +17,28 @@
  *   PD3 (D3)  : Encoder DT  (INT1, INPUT_PULLUP)
  *   PD4 (D4)  : Encoder SW  (INPUT_PULLUP)
  *
- * LCD 16x2 HD44780 (modo 4 bits paralelo):
- *   PD5 (D5)  : LCD D4
- *   PD6 (D6)  : LCD D5
- *   PD7 (D7)  : LCD D6
- *   PB0 (D8)  : LCD D7
- *   PB4 (D12) : LCD RS
- *   PB5 (D13) : LCD E
+ * LCD 16x2 HD44780 via mochila I2C PCF8574 (TWI bare metal 100 kHz, 0x27/0x3F):
+ *   PC4 (A4)  : SDA
+ *   PC5 (A5)  : SCL
  *
- * Atuador (PWM por hardware, zero conflito de timers):
- *   Timer0    : Tick 1 ms (Time-Triggered Scheduler)
+ * Atuadores (PWM por hardware/timer, zero conflito; potência direta da fonte):
+ *   Timer0    : Tick 1 ms (Time-Triggered Scheduler + amostragem filtrada do tacômetro)
  *   Timer1    : Phase-Correct PWM 25 kHz (modo 11, TOP = OCR1A = 320, prescaler 1),
  *               padrão de cooler de 4 fios
- *     PB2 (D10) / OC1B   : fio azul (PWM) do cooler Delta QUR0812SH, via 200R em série
- *                          (pull-up interno do cooler: ~2,9k para 5,6 V medidos)
- *     PB1 (D9)  / PCINT1 : fio amarelo (tacômetro, coletor aberto, 2 pulsos/volta), via 1k em
- *                          série, com o pull-up interno do ATmega
- *   Timer2    : livre
- *   O fio vermelho do cooler fica direto nos +12 V (CH2) e o preto no GND comum.
+ *     PB2 (D10) / OC1B : fio azul (PWM) do cooler 12 V 4 fios, via 200R em série
+ *     PB1 (D9)         : tacômetro (coletor aberto, 2 pulsos/volta), via 1k em série,
+ *                        com pull-up interno e filtro de 2 ms no Timer0
+ *   Timer2    : CTC 4 us/tick -> PWM 50 Hz (20 ms) para o servo da tampa
+ *     PB3 (D11)        : fio laranja (PWM) do servo TowerPro MG996R, via 330R em série
+ *                        (alimentação direta de 6,0 V / 2,5 A da fonte)
  *
- * Carga térmica: lâmpada halógena sempre ligada em outro canal da fonte DC
- * (não é controlada pelo ATmega).
+ * Carga térmica: lâmpada halógena sempre ligada em fontes isoladas (Keithley 2 + 3 em série).
  *
  * Sensores:
- *   PC0 (A0)  : LM35 1 (ADC0, Vref interno 1.1 V -> 0..110 C, ~0.107 C/step)
- *   PC2 (A2)  : LM35 2 (ADC2), lado a lado com o LM35 1 (redundância, ver sensor_fusion.h)
+ *   PC0 (A0)  : LM35 (ADC0, Vref interno 1.1 V -> 0..110 C, ~0.107 C/step)
  *   PC1 (A1)  : Fim de curso KW4-3Z-3 (INPUT_PULLUP, ativo em LOW = porta aberta)
  *
- * Livres: PB3 (D11), PC3 (A3), PC4 (A4/SDA), PC5 (A5/SCL)
+ * Livres (8/20): D5, D6, D7, D8, D12, D13, A2, A3
  * ============================================================================ */
 
 /* Comunicação UART */
@@ -82,15 +76,8 @@
 /* Calibração do ADC com Vref interno de 1.1 V (ajustável por unidade de chip) */
 #define ADC_VREF_MV         1100.0f
 
-/* Canais ADC dos dois LM35 */
-#define LM35_1_ADC_CH       0U   /* A0 */
-#define LM35_2_ADC_CH       2U   /* A2 */
-
-/* Redundância dos LM35 (lado a lado). Precisão típica do LM35: ±0,5 a ±1 C cada,
- * então até 2 C de diferença é normal; acima disso por 1 s, aviso de divergência. */
-#define FUSION_DIVERGE_C        2.0f
-#define FUSION_DIVERGE_CLEAR_C  1.5f   /* histerese de retorno */
-#define FUSION_DIVERGE_SAMPLES  10U    /* 10 x 100 ms = 1 s */
+/* Canal ADC do LM35 */
+#define LM35_ADC_CH         0U   /* A0 */
 
 /* Planta simulada (SIM=1): aquecimento da lâmpada sempre ligada, em degC/s */
 #define SIM_LAMP_HEAT_RATE  0.84f
@@ -98,6 +85,12 @@
 /* Cooler: duty mínimo efetivo para vencer inércia (0% desliga) */
 #define COOLER_MIN_RUN_PCT  20U
 #define COOLER_PWM_TOP      320U   /* 16 MHz / (2 x 320) = 25 kHz */
+
+/* Servo da tampa (TowerPro MG996R em PB3/D11, Timer2 50 Hz, K1 CH2 6,0 V):
+ * empurra a tampa por baixo (gravidade fecha); ajustar CLOSED/OPEN na maquete. */
+#define SERVO_START_COOLER_PCT  70.0f  /* abre proporcionalmente quando cooler > 70% */
+#define SERVO_CLOSED_US         1000U  /* pulso fechado (~0 deg) */
+#define SERVO_OPEN_US           1600U  /* pulso aberto (~55 deg no braço) */
 
 /* Monitor do tacômetro (avaliado a cada 1 s) */
 #define FAN_PERIOD_MS          1000U

@@ -2,6 +2,7 @@ firmware-atmega/build/
 firmware-esp32/camara_esp32/secrets.h
 __pycache__/
 *.pyc
+*.kicad_prl
 
 # Fotos de referência da bancada (pinagens, etiquetas)
 fotos/

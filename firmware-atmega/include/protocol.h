@@ -14,7 +14,6 @@ typedef enum {
     PROTO_CMD_SET_PID,
     PROTO_CMD_SET_SIM,
     PROTO_CMD_SET_DOOR,
-    PROTO_CMD_SET_SKEW,
     PROTO_CMD_RESET_I,
     PROTO_CMD_SAVE,
     PROTO_CMD_PING,
@@ -40,10 +39,9 @@ void    proto_format_telemetry(char *buf,
                                bool door_open,
                                bool sim_mode,
                                uint8_t fault,
-                               float t1_c,
-                               float t2_c,
                                uint8_t warn_flags,
-                               uint16_t fan_rpm);
+                               uint16_t fan_rpm,
+                               uint8_t servo_pct);
 void    proto_format_ack(char *buf, uint8_t buf_size, const char *tag);
 void    proto_format_err(char *buf, uint8_t buf_size, const char *reason);
 
