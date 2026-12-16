@@ -44,8 +44,7 @@ void menu_handle_input(menu_state_t *m,
                        bool long_press,
                        pid_ctrl_t *pid,
                        bool *sim_mode,
-                       uint8_t *servo_target_pct,
-                       bool servo_locked);
+                       uint8_t *servo_target_pct);
 void menu_format_lines(const menu_state_t *m,
                        const pid_ctrl_t *pid,
                        const menu_telemetry_t *tel,

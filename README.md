@@ -67,11 +67,11 @@ Pinos livres: `D5`, `D6`, `D7`, `D8`, `D12`, `D13`, `A2` e `A3`.
 3. Proteção USB: desligue ou desconecte os `5,0 V` da fonte antes de plugar o cabo USB no Uno ou no ESP32.
 4. Divisor na UART: nunca ligue `D1` (5 V) direto em `P16` (3,3 V) do ESP32; passe sempre por `1 kΩ / 2,2 kΩ`.
 5. Lâmpada halógena isolada: no laboratório, os 4 canais de 0 a 30 V em série (Keithley 2 e 3) alimentam a lâmpada sem compartilhar GND com as placas.
-6. Proteção térmica no firmware: com falha do LM35 (abaixo de 5 °C ou acima de 105 °C por 300 ms) ou sobretemperatura (75 °C ou mais), o ATmega força o cooler a 100% e abre a tampa pelo servo a 100%. Enquanto a falha durar, o fechamento manual é recusado; depois que ela passa, a tampa continua aberta até ser fechada pelo controle manual.
+6. Proteção térmica no firmware: com falha do LM35 (abaixo de 5 °C ou acima de 105 °C por 300 ms) ou sobretemperatura (75 °C ou mais), o ATmega força o cooler a 100%. A tampa não entra na proteção: continua só no controle manual.
 
 ### Controle manual da tampa (servo MG996R 360°)
 
-A tampa só se move por comando manual ou pela proteção térmica do item 6; não há automação ligada ao cooler.
+A tampa só se move por comando manual: não há automação ligada ao cooler nem à proteção térmica.
 
 - **Dashboard:** painel "Tampa (servo) · controle manual", com controle deslizante de 0 a 100% (passo de 10%) e os botões `Fechar`, `Mover para X %` e `Abrir 100 %`. Publica `{"servo": <0..100>}` no tópico `.../cmd`.
 - **Encoder:** tela `TAMPA (SERVO)`, a um passo anti-horário da tela inicial. Clique para editar; cada passo vale 10%, aplicado na hora. A linha de baixo mostra `Alvo 50% (30%)`, com o alvo e a abertura estimada.
@@ -139,7 +139,7 @@ T,<temp>,<sp>,<err>,<P>,<I>,<D>,<cooler%>,<door>,<kp>,<ki>,<kd>,<sim>,<fault>,<w
 - `temp`: leitura do LM35 em `A0` (`-99.00` em caso de falha de sensor).
 - `cooler%`: comando PWM do cooler (0 a 100%).
 - `servo%`: abertura estimada da tampa pelo tempo de giro do servo 360° (0 a 100%).
-- `servo_sp%`: alvo do controle manual (0 a 100%); a proteção térmica o força em 100%.
+- `servo_sp%`: alvo do controle manual (0 a 100%).
 - `door`: `1` quando a tampa está aberta (`A1 = LOW`), `0` fechada.
 - `fault`: `0` normal, `1` falha do LM35, `2` sobretemperatura (>= 75 °C, libera em <= 70 °C).
 - `warn`: bit `8` indica cooler parado (comandado >= 30% e < 300 rpm por 3 s).
@@ -151,5 +151,5 @@ Comandos (ESP32 -> ATmega):
 - `SET,PID,<kp>,<ki>,<kd>,<sp>*CS`
 - `SET,KP,<v>*CS`, `SET,KI,<v>*CS`, `SET,KD,<v>*CS`, `SET,SP,<v>*CS`
 - `SET,SIM,<0|1>*CS`, `SET,DOOR,<0|1>*CS` (porta simulada no modo SIM)
-- `SET,SERVO,<0..100>*CS`: alvo manual da tampa. Responde `ACK,SERVO`, ou `ERR,SERVO_FAULT` se houver falha térmica e o alvo for menor que 100%.
+- `SET,SERVO,<0..100>*CS`: alvo manual da tampa (responde `ACK,SERVO`).
 - `RESET_I*CS`, `SAVE*CS`, `PING*CS`

@@ -66,18 +66,14 @@ void servo360_init(servo360_ctrl_t *c) {
     c->close_req   = false;
 }
 
-bool servo360_set_target(servo360_ctrl_t *c, safety_fault_t fault, int16_t target_pct) {
+void servo360_set_target(servo360_ctrl_t *c, int16_t target_pct) {
     if (target_pct < 0) target_pct = 0;
     if (target_pct > 100) target_pct = 100;
-    if (fault != SAFETY_OK && target_pct < 100) {
-        return false;  /* a segurança mantém a tampa aberta */
-    }
     c->target_pct = (uint8_t)target_pct;
     c->close_req  = (target_pct == 0);
-    return true;
 }
 
-uint16_t servo360_step(servo360_ctrl_t *c, safety_fault_t fault, bool lid_open, uint16_t dt_ms) {
+uint16_t servo360_step(servo360_ctrl_t *c, bool lid_open, uint16_t dt_ms) {
     /* 1. Integra o giro do intervalo anterior na estimativa de abertura */
     if (c->phase == SERVO360_OPENING) {
         uint32_t pos = (uint32_t)c->pos_ms + dt_ms;
@@ -91,11 +87,7 @@ uint16_t servo360_step(servo360_ctrl_t *c, safety_fault_t fault, bool lid_open, 
         }
     }
 
-    /* 2. Segurança térmica: abre 100% e mantém o alvo até um comando manual depois da falha */
-    if (fault != SAFETY_OK) {
-        c->target_pct = 100U;
-        c->close_req  = false;
-    }
+    /* 2. Alvo manual em ms de giro */
     uint16_t target_ms = (uint16_t)(((uint32_t)c->target_pct * SERVO_OPEN_TRAVEL_MS) / 100UL);
 
     /* 3. Fechamento total: gira até o fim de curso, limitado pelo timeout. Sem pedido de

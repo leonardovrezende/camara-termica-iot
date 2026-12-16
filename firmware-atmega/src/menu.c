@@ -80,8 +80,7 @@ void menu_handle_input(menu_state_t *m,
                        bool long_press,
                        pid_ctrl_t *pid,
                        bool *sim_mode,
-                       uint8_t *servo_target_pct,
-                       bool servo_locked) {
+                       uint8_t *servo_target_pct) {
     if (long_press) {
         m->editing        = false;
         m->save_requested = true;
@@ -131,10 +130,6 @@ void menu_handle_input(menu_state_t *m,
             }
             break;
         case MENU_SCREEN_EDIT_SERVO: {
-            /* Falha térmica: a segurança mantém a tampa aberta e o encoder não a move */
-            if (servo_locked) {
-                break;
-            }
             int16_t next = (int16_t)*servo_target_pct + (int16_t)enc_steps * (int16_t)SERVO_MANUAL_STEP_PCT;
             if (next < 0) next = 0;
             if (next > 100) next = 100;
@@ -232,10 +227,6 @@ void menu_format_lines(const menu_state_t *m,
 
         case MENU_SCREEN_EDIT_SERVO:
             put_str(line0, 0, m->editing ? ">EDIT TAMPA     " : " TAMPA (SERVO)  ");
-            if (tel->fault != SAFETY_OK) {
-                put_str(line1, 0, "EMERG: ABRE 100%");
-                break;
-            }
             /* L1: "Alvo 50% (30%)" = alvo manual (abertura estimada) */
             p1 = put_str(line1, p1, "Alvo ");
             p1 = put_int(line1, p1, tel->servo_target_pct);

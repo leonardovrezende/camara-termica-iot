@@ -87,7 +87,7 @@
 #define COOLER_PWM_TOP      320U   /* 16 MHz / (2 x 320) = 25 kHz */
 
 /* Servo da tampa (TowerPro MG996R 360 deg rotação contínua em PB3/D11, Timer2 50 Hz).
- * Só o controle manual (dashboard ou encoder) e a segurança térmica movem a tampa.
+ * Só o controle manual (dashboard ou encoder) move a tampa; a segurança térmica age só no cooler.
  * 1500 us = parado; a abertura é estimada pelo tempo de giro (SERVO_OPEN_TRAVEL_MS = 100%)
  * e o fechamento termina no fim de curso (door = 0) ou por timeout, para nunca
  * travar na madeira. */

@@ -493,7 +493,7 @@
             <button class="primary" id="btnServoMove">Mover para 0 %</button>
             <button id="btnServoOpen">Abrir 100 %</button>
           </div>
-          <div class="kpi-sub" id="servoCtlHint" style="margin-top: 8px;">A tampa só se move por este controle ou pelo encoder (tela TAMPA). Em falha térmica, a segurança abre 100% e bloqueia o fechamento.</div>
+          <div class="kpi-sub" id="servoCtlHint" style="margin-top: 8px;">A tampa só se move por este controle ou pelo encoder (tela TAMPA). A segurança térmica age só no cooler.</div>
         </div>
 
         <div class="toast" id="toast"></div>
@@ -523,9 +523,7 @@
     let currentSim = 0;
     let currentDoor = 0;
     const WARN_FAN_STALL = 8;
-    let currentFault = 0;
-    let servoTouchedAt = 0;          /* evita que a telemetria sobrescreva o controle enquanto o usuário mexe */
-    let servoSafetyLatched = false;  /* tampa aberta pela segurança e ainda não fechada à mão */
+    let servoTouchedAt = 0;  /* evita que a telemetria sobrescreva o controle enquanto o usuário mexe */
     let lastRxTime = 0;
 
     const $ = (id) => document.getElementById(id);
@@ -613,30 +611,17 @@
       $("btnServoMove").textContent = `Mover para ${v} %`;
     }
 
-    function updateServo(d, fault) {
+    function updateServo(d) {
       const pos = clampPct(d.servo);
       const sp  = d.servo_sp === undefined ? pos : clampPct(d.servo_sp);
-      currentFault = fault;
-      if (fault !== 0) servoSafetyLatched = true;
-      else if (sp !== 100) servoSafetyLatched = false;
 
       $("kpiServo").textContent = `${pos} %`;
       $("barServo").style.width = `${pos}%`;
       let hint;
-      if (fault !== 0)             hint = "Aberta pela segurança (falha térmica)";
-      else if (pos < sp)           hint = `Abrindo até ${sp}%`;
-      else if (pos > sp)           hint = sp === 0 ? "Fechando até o fim de curso" : `Fechando até ${sp}%`;
-      else if (servoSafetyLatched) hint = "Aberta pela segurança · feche manualmente";
-      else                         hint = sp === 0 ? "Fechada · controle manual" : `Aberta em ${sp}% · controle manual`;
+      if (pos < sp)      hint = `Abrindo até ${sp}%`;
+      else if (pos > sp) hint = sp === 0 ? "Fechando até o fim de curso" : `Fechando até ${sp}%`;
+      else               hint = sp === 0 ? "Fechada · controle manual" : `Aberta em ${sp}% · controle manual`;
       $("kpiServoHint").textContent = hint;
-
-      const locked = fault !== 0;
-      $("inServo").disabled       = locked;
-      $("btnServoClose").disabled = locked;
-      $("btnServoMove").disabled  = locked;
-      $("servoCtlHint").textContent = locked
-        ? "Falha térmica ativa: a segurança mantém a tampa aberta em 100% e bloqueia o fechamento. Depois que a falha passar, a tampa continua aberta até você fechá-la."
-        : "A tampa só se move por este controle ou pelo encoder (tela TAMPA). Em falha térmica, a segurança abre 100% e bloqueia o fechamento.";
       if (Date.now() - servoTouchedAt > 4000) {
         $("inServo").value = sp;
         updateServoLabels();
@@ -645,10 +630,6 @@
 
     function sendServo(v) {
       v = clampPct(v);
-      if (currentFault !== 0 && v < 100) {
-        toast("Falha térmica ativa: a segurança mantém a tampa aberta.", true);
-        return;
-      }
       servoTouchedAt = Date.now();
       $("inServo").value = v;
       updateServoLabels();
@@ -688,7 +669,7 @@
       }
       $("barCooler").style.width = `${Math.min(100, Math.max(0, d.cooler))}%`;
 
-      updateServo(d, fault);
+      updateServo(d);
 
 
       $("termP").textContent = `${Number(d.p) >= 0 ? "+" : ""}${Number(d.p).toFixed(2)}`;

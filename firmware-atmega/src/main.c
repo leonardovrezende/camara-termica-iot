@@ -72,15 +72,14 @@ static void task_inputs(void) {
 
     if (steps != 0 || press || lpress) {
         uint8_t servo_target = g_servo.target_pct;
-        menu_handle_input(&g_menu, steps, press, lpress, &g_pid, &g_sim_mode,
-                          &servo_target, g_safety.fault != SAFETY_OK);
+        menu_handle_input(&g_menu, steps, press, lpress, &g_pid, &g_sim_mode, &servo_target);
         if (g_menu.save_requested) {
             g_menu.save_requested = false;
             save_current_config();
         }
         if (g_menu.servo_requested) {
             g_menu.servo_requested = false;
-            (void)servo360_set_target(&g_servo, g_safety.fault, (int16_t)servo_target);
+            servo360_set_target(&g_servo, (int16_t)servo_target);
         }
         g_send_now = true;
     }
@@ -96,10 +95,10 @@ static bool lid_is_open(void) {
 }
 
 /* Tarefa 20 ms (1 quadro de 50 Hz): controle manual da tampa pelo servo 360 deg.
- * Só o alvo manual (dashboard ou encoder) e a segurança térmica movem a tampa. */
+ * Só o alvo manual (dashboard ou encoder) move a tampa. */
 static void task_servo(void) {
     bool lid_switch = g_sim_mode ? (g_servo.pos_ms > 0U) : door_is_open();
-    uint16_t servo_us = servo360_step(&g_servo, g_safety.fault, lid_switch, SERVO_PERIOD_MS);
+    uint16_t servo_us = servo360_step(&g_servo, lid_switch, SERVO_PERIOD_MS);
     actuators_set_servo_us(servo_us, g_servo.opening_pct);
 }
 
@@ -116,8 +115,8 @@ static void task_control(void) {
         g_temp_c = adc_read_lm35_c(LM35_ADC_CH);
     }
 
-    /* Segurança térmica: falha do LM35 ou sobretemperatura (>= 75 C) forçam
-     * cooler 100% aqui e tampa 100% aberta em task_servo(). */
+    /* Segurança térmica: falha do LM35 ou sobretemperatura (>= 75 C) forçam cooler 100%.
+     * A tampa não entra na segurança: só se move por comando manual. */
     safety_fault_t fault = safety_update(&g_safety, g_temp_c);
     float out_pct = 0.0f;
     if (fault == SAFETY_OK) {
@@ -251,16 +250,13 @@ static void process_uart_commands(void) {
                 break;
 
             case PROTO_CMD_SET_SERVO: {
-                /* Controle manual da tampa (dashboard). Recusado durante falha térmica.
+                /* Controle manual da tampa (dashboard).
                  * Satura antes de converter: valores enormes no terminal não estouram o int16. */
                 float pct = cmd.val1;
                 if (!(pct >= 0.0f)) pct = 0.0f;   /* também cobre NaN */
                 if (pct > 100.0f) pct = 100.0f;
-                if (servo360_set_target(&g_servo, g_safety.fault, (int16_t)(pct + 0.5f))) {
-                    proto_format_ack(tx_resp, (uint8_t)sizeof(tx_resp), "SERVO");
-                } else {
-                    proto_format_err(tx_resp, (uint8_t)sizeof(tx_resp), "SERVO_FAULT");
-                }
+                servo360_set_target(&g_servo, (int16_t)(pct + 0.5f));
+                proto_format_ack(tx_resp, (uint8_t)sizeof(tx_resp), "SERVO");
                 uart_puts(tx_resp);
                 g_send_now = true;
                 break;

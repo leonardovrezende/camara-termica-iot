@@ -265,7 +265,7 @@ static void onMqttMessage(char *topic, byte *payload, unsigned int length) {
         sendToAtmega(String("SET,DOOR,") + String(v));
     }
     if (doc["servo"].is<int>() || doc["servo"].is<float>()) {
-        /* Controle manual da tampa: alvo 0..100% (o ATmega recusa durante falha térmica) */
+        /* Controle manual da tampa: alvo 0..100% */
         int v = (int)lroundf(doc["servo"].as<float>());
         if (v < 0) v = 0;
         if (v > 100) v = 100;
