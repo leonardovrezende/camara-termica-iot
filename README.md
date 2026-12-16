@@ -5,6 +5,8 @@ Equipe: Leonardo Rezende e Leonardo Roxo
 
 Controlador PID em C11 bare metal no ATmega328P para controle térmico de uma câmara com lâmpada halógena de 60 W. O sistema atua sobre um cooler 12 V de 4 fios (PWM de 25 kHz) e um servomotor TowerPro MG996R na tampa superior (PWM de 50 Hz, movido em passos manuais de ~10° pelas setas do teclado no dashboard ou pelo encoder), conta com interface local (LCD 16x2 I2C e encoder rotativo) e envia telemetria em tempo real via ESP32 e MQTT para um dashboard web.
 
+Links diretos: [Dashboard Web ao vivo](https://leonardovrezende.github.io/camara-termica-iot/) | [Relatório técnico](docs/relatorio-tecnico.md) | [Esquemático elétrico (PDF)](hardware/kicad/esquematico.pdf) | [Guias de montagem](hardware/montagem/README.md)
+
 ## 1. Arquitetura do sistema
 
 ```text
@@ -136,7 +138,7 @@ Telemetria (ATmega -> ESP32, 2 Hz, 18 campos):
 T,<temp>,<sp>,<err>,<P>,<I>,<D>,<cooler%>,<door>,<kp>,<ki>,<kd>,<sim>,<fault>,<warn>,<rpm>,<servo_deg>,<servo_pend>*CS
 ```
 
-- `temp`: leitura do LM35 em `A0` (`-99.00` em caso de falha de sensor).
+- `temp`: leitura do LM35 em `A0` (valores fora de 5 a 105 °C por 300 ms disparam `fault = 1`).
 - `cooler%`: comando PWM do cooler (0 a 100%).
 - `servo_deg`: ângulo estimado do servo, soma dos passos executados (0 a 359°).
 - `servo_pend`: passos ainda não concluídos, com sinal (`-3` = três passos no sentido negativo).

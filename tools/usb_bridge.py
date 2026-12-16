@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Ponte USB de bancada: conecta Arduino Uno (/dev/ttyACM0 @ 38400)
-ao ESP32 (/dev/ttyACM1 @ 115200) sem precisar de fios entre as placas,
+ao ESP32 (/dev/ttyUSB0 @ 115200) sem precisar de fios entre as placas,
 e opcionalmente serve o Dashboard Web em http://localhost:8080.
 
 Exemplos:
@@ -128,7 +128,7 @@ def esp_to_atmega(ser_esp: serial.Serial, ser_avr: serial.Serial, stop_evt: thre
 def main() -> int:
     parser = argparse.ArgumentParser(description="Ponte USB ATmega328P <-> ESP32 + Dashboard Web")
     parser.add_argument("--avr", default="/dev/ttyACM0", help="Porta serial do Arduino Uno")
-    parser.add_argument("--esp", default="/dev/ttyACM1", help="Porta serial do ESP32")
+    parser.add_argument("--esp", default="/dev/ttyUSB0", help="Porta serial do ESP32")
     parser.add_argument("--avr-baud", type=int, default=38400)
     parser.add_argument("--esp-baud", type=int, default=115200)
     parser.add_argument("--wifi", nargs=2, metavar=("SSID", "SENHA"), help="Configura Wi-Fi no ESP32 ao iniciar")

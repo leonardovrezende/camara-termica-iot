@@ -12,14 +12,14 @@ Controlador PID em C bare metal no ATmega328P integrado a um ESP32 (MQTT) e dash
 - `hardware/kicad/`: esquemático elétrico oficial em KiCad 10 (`camara-termica.kicad_pro`, `camara-termica.kicad_sch`, `Camara.kicad_sym`, `sym-lib-table`, gerador `gen_schematic.py`, exports `esquematico.svg`, `esquematico.pdf` e `bom.csv`, validado com `kicad-cli sch erc` = 0 erros / 0 avisos).
 - `hardware/montagem/`: 3 guias físicos limpos em **uma única protoboard de 840 pontos** (`montagem.py` → `pet-delta.svg`, `pet-foxconn.svg`, `lab-completo.svg`, mapa minimalista 12/20 pinos e 6 resistores: 1× LM35 em A0, LCD I2C em A4/A5, encoder em D2–D4, cooler em D9/D10, servo MG996R em D11, fim de curso em A1, potência 12 V/6 V direta da fonte e trilho superior livre).
 - `hardware/wokwi/`: histórico das etapas 01 e 02 anteriores.
-- `tools/usb_bridge.py`: ponte USB de bancada (`/dev/ttyACM0` <-> `/dev/ttyACM1`) + servidor HTTP local em `:8080`.
+- `tools/usb_bridge.py`: ponte USB de bancada (`/dev/ttyACM0` <-> `/dev/ttyUSB0`) + servidor HTTP local em `:8080`.
 
 ## Comandos
 - Testes unitários (host): `make -C firmware-atmega test`
-- Voltímetro de bancada (sem multímetro; programa separado no A3 com divisor 100k/100k, saída a 38400 bps): `make -C firmware-atmega flash-diag PORT=/dev/ttyACM1` (depois regravar o firmware principal)
+- Voltímetro de bancada (sem multímetro; programa separado no A3 com divisor 100k/100k, saída a 38400 bps): `make -C firmware-atmega flash-diag PORT=/dev/ttyACM0` (depois regravar o firmware principal)
 - Build e gravação no Uno em modo simulação (bancada sem maquete): `make -C firmware-atmega SIM=1 flash PORT=/dev/ttyACM0`
 - Build e gravação no Uno em modo real (maquete com LM35): `make -C firmware-atmega SIM=0 flash PORT=/dev/ttyACM0`
-- Compilar e gravar ESP32: `arduino-cli compile --upload --fqbn esp32:esp32:esp32 -p /dev/ttyACM1 firmware-esp32/camara_esp32`
+- Compilar e gravar ESP32: `arduino-cli compile --upload --fqbn esp32:esp32:esp32 -p /dev/ttyUSB0 firmware-esp32/camara_esp32`
 - Ponte USB + Dashboard local: `python3 tools/usb_bridge.py` (primeira vez: `--wifi "SSID" "SENHA"`)
 
 ## Invariantes
@@ -41,3 +41,4 @@ Controlador PID em C bare metal no ATmega328P integrado a um ESP32 (MQTT) e dash
 - **Wi-Fi do ESP32:** somente redes 2,4 GHz.
 - **Encoder KY-040 (5 pinos):** ligar o pino `+` no `+5 V` — sem `+5 V`, os pull-ups onboard de `10 kΩ` acoplam `CLK` e `DT` e girar não registra passos (só o botão `SW` funciona).
 - **Uno Rev1/Rev2 (`2341:0001`, ATmega8U2 `bcdDevice 0.01`):** deixar o Uno transmitindo pela USB por vários minutos sem ninguém lendo `/dev/ttyACM0` corrompe o ring buffer de 128 bytes do chip auxiliar `8U2` (frames intercalados). Basta desplugar e replugar o cabo USB do Uno; na maquete isso não ocorre porque a UART vai direto por `D0/D1`.
+- **Tacômetro em PWM intermediário sem 12 V:** com `cooler` entre `1%` e `99%` (chaveamento de 25 kHz em `D10`) e o cooler sem alimentação de 12 V, o acoplamento no fio amarelo (`D9`) dispara `PCINT1` no teto do holdoff de 2 ms (`~15.000 rpm`). Ao testar na bancada com 12 V, conferir a leitura também em duty intermediário (`~50%`), além de `0%` e `100%`.

@@ -39,7 +39,7 @@ flowchart LR
 | Encoder rotativo KY-040 com botão | Navegação, sintonia local e passos do servo | `D2` (`INT0`), `D3` (`INT1`), `D4` (botão), pino `+` em 5 V |
 | Cooler Delta QUR0812SH (Dell DW014) | Exaustor de 4 fios, 12 V / 0,50 A, com driver interno | 12,0 V direto da fonte; PWM em `D10` via 200 Ω e tacômetro em `D9` via 1 kΩ |
 | Servo TowerPro MG996R 360° | Abre a tampa superior empurrando-a por baixo (a gravidade fecha) | 6,0 V / 2,5 A direto da fonte; sinal em `D11` via 330 Ω |
-| Lâmpada halógena 60 W | Carga térmica constante (perturbação, fora da malha) | Fontes isoladas (no laboratório, 4 canais de 0–30 V em série), sem GND comum com as placas |
+| Lâmpada halógena 60 W | Carga térmica constante (perturbação, fora da malha) | Fontes isoladas (no laboratório, 4 canais de 0 a 30 V em série), sem GND comum com as placas |
 | Fonte de bancada de 3 canais | 12,0 V para o cooler, 6,0 V para o servo e 5,0 V para Uno, ESP32 e LCD | Terra em estrela nos três bornes negativos da fonte |
 
 ### Cuidados de interface elétrica
@@ -89,7 +89,7 @@ O MG996R 360° é de rotação contínua e não tem realimentação de posição
 
 ### ATmega328P (`firmware-atmega/`)
 
-Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Arduino, ocupando 17.208 bytes de flash (52,5%) e 1.166 bytes de SRAM (56,9%). Os módulos ficam separados em `src/` e `include/`:
+Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Arduino, ocupando 16.954 bytes de flash (51,7%), 1.166 bytes de SRAM (56,9%) e 19 bytes de EEPROM (1,9%). Os módulos ficam separados em `src/` e `include/`:
 
 - `scheduler.c`: base de tempo de 1 ms no Timer0 e despacho cooperativo.
 - `adc.c`: configuração do ADC com referência interna de 1,1 V (resolução de ~0,107 °C/step no LM35) e média de 16 leituras do `A0`, descartando a primeira conversão.
@@ -113,6 +113,19 @@ As credenciais de Wi-Fi e o endereço do broker ficam gravados na NVS via `Prefe
 
 O dashboard é uma página HTML/JS única que conecta direto ao broker MQTT por WebSocket seguro (`wss://broker.emqx.io:8084/mqtt`) usando MQTT.js e Chart.js. Exibe em tempo real a temperatura do LM35, o erro do controlador, os três termos do PID (`Kp*e`, `Ki*integral(e)`, `Kd*de/dt`), a saída e a rotação do cooler, o estado da tampa e da segurança e o ângulo estimado do servo num mostrador circular. Tem campos para alterar Setpoint, `Kp`, `Ki` e `Kd` direto da página, e as setas ← e → do teclado (ou dois botões) enviam um passo do servo a cada toque, sem botão de confirmar.
 
+### Código-fonte e acesso público
+
+Todo o código-fonte, os testes unitários e os arquivos de hardware estão versionados no repositório público:
+
+| Artefato | Caminho no repositório |
+|---|---|
+| Repositório completo | https://github.com/leonardovrezende/camara-termica-iot |
+| Firmware ATmega328P (C11 bare metal) | `firmware-atmega/src/` e `firmware-atmega/include/` |
+| Testes unitários (host) | `firmware-atmega/tests/test_core.c` |
+| Firmware ESP32 (Arduino / MQTT) | `firmware-esp32/camara_esp32/camara_esp32.ino` |
+| Dashboard web publicado | https://leonardovrezende.github.io/camara-termica-iot/ (`docs/index.html`) |
+| Esquemático KiCad 10 e lista de materiais | `hardware/kicad/esquematico.pdf` e `hardware/kicad/bom.csv` |
+
 ## 5. Montagem física
 
 A montagem usa uma única protoboard de 840 pontos e segue os guias de `hardware/montagem/`, gerados por `montagem.py`: `pet-delta.svg` e `pet-foxconn.svg` para a bancada do PET (com o cooler Delta 80 mm ou Foxconn 92 mm) e `lab-completo.svg` para a maquete completa no laboratório, com as fontes Keithley e a lâmpada. O esquemático elétrico oficial e a lista de materiais estão em `hardware/kicad/`.
@@ -122,7 +135,7 @@ A montagem usa uma única protoboard de 840 pontos e segue os guias de `hardware
 - Os atuadores recebem potência direto da fonte, sem passar pela protoboard: 12,0 V para o cooler e 6,0 V para o servo MG996R. O terceiro canal, de 5,0 V, alimenta Uno, ESP32 e LCD pelo trilho inferior direito da protoboard; o trilho superior fica livre.
 - O terra é em estrela: os três bornes negativos da fonte são unidos na própria fonte (na fonte do PET, os bornes amarelos `GND` são terra de chassi e não são usados). O negativo da fonte do servo precisa estar nessa estrela, pois sem referência comum com o Uno o servo não reconhece os pulsos.
 - Os 5 V da fonte são desligados antes de plugar o cabo USB no Uno ou no ESP32.
-- A lâmpada halógena fica em fontes isoladas (no laboratório, os 4 canais de 0–30 V das Keithley 2 e 3 em série), sem GND comum com as placas.
+- A lâmpada halógena fica em fontes isoladas (no laboratório, os 4 canais de 0 a 30 V das Keithley 2 e 3 em série), sem GND comum com as placas.
 
 ### Ligações de sinal
 
@@ -166,13 +179,28 @@ A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c`, `
 5. Navegação, edição e formatação exata de 16 colunas no menu do LCD, incluindo os alertas de segurança e a pressão longa que sempre avança de tela (sem gravar na EEPROM).
 6. Detecção de falha do LM35 com confirmação de 300 ms e recuperação só após 1 s de leituras válidas.
 7. Sobretemperatura com histerese (dispara em 75 °C, libera em 70 °C).
-8. Comando final do cooler: saída do PID limitada a 0–100% e ventilação máxima com qualquer falha.
+8. Comando final do cooler: saída do PID limitada a 0 a 100% e ventilação máxima com qualquer falha.
 9. Planta simulada com a lâmpada sempre ligada: aquece sem cooler, resfria perto do ambiente com cooler a 100% e perde mais calor com a porta aberta.
 10. Monitor do cooler: conversão de pulsos do tacômetro em rpm e aviso de cooler parado só depois do tempo de partida, sem alarme com comando baixo.
 11. Tela `SERVO` do encoder: navegar não move o servo, cada clique em edição vira um passo com o mesmo sentido e as linhas mostram o ângulo estimado e a fila.
 12. Passos do servo: duração exata de cada passo, pausa entre passos seguidos, ângulo com volta em 360°, cancelamento de passos opostos, limite da fila e volta completa com 36 passos.
 
 O firmware completo (`.elf`) também foi executado no emulador `simavr` com tensões injetadas em `ADC0`: 300 mV (29,97 °C, operação normal), 0 V (`fault=1` em menos de 1 s), retorno a 300 mV (recuperação após 1 s), 800 mV (`fault=2`) e 690 mV (liberação pela histerese), sem nenhum reset do watchdog ao longo de 12 s simulados. Um segundo cenário injetou pulsos no `D9` a 80 bordas por segundo, lidos como 2400 rpm, e, ao cortá-los com o cooler a 100%, o aviso de cooler parado apareceu 3 s depois. Os registradores do Timer1 confirmaram TOP = 320 e `OCR1B` = 121 (25 kHz com 37,8% de duty para um comando de 23%). Na versão final, um cenário do servo no mesmo emulador mostrou um passo positivo como 60 ms de pulsos de 1360 µs, dois passos negativos como 60 ms de 1640 µs, 40 ms parado e mais 60 ms, o ângulo estimado indo de 10° a 350°, a sequência rápida +1, +1, −1 executada como um único passo, o comando antigo `SET,SERVO,50` recusado (`ERR,BAD_CMD`) e a sobretemperatura levando o cooler a 100% sem mover o servo.
+
+### Testes de integração nas placas físicas (Uno + ESP32 + MQTT)
+
+Com o Arduino Uno e o ESP32 ligados na protoboard definitiva e alimentados pela USB (sem a fonte de 12 V / 6 V e sem a lâmpada halógena), o sistema foi validado ponta a ponta contra o broker público `broker.emqx.io`.
+
+No boot, o ATmega328P respondeu `ACK,BOOT_OK`, detectou a mochila I2C do LCD no endereço `0x27` (`ACK,LCD_27`), leu o LM35 em `A0` entre 23,53 °C e 23,74 °C (`fault=0`) e leu a chave fim de curso em `A1` (`door=1`), sem nenhum disparo do watchdog. Pelo enlace serial físico UART2 (`D0/D1` via divisor 1 kΩ / 2,2 kΩ para `P16/P17`), o comando `PING_ATMEGA` enviado ao ESP32 retornou `[ATMEGA] ACK,PONG`, e os frames de telemetria de 18 campos chegaram ao ESP32 sem perda de checksum.
+
+Com o ESP32 conectado ao Wi-Fi (RSSI entre -44 e -53 dBm) e ao broker MQTT (`status: online`), seis comandos remotos em `.../cmd` foram confirmados na telemetria de retorno:
+
+- Passos manuais do servo (`{"servo_step": 1}` e `-1`), levando `servo_deg` de `0°` a `10°` e de volta a `0°`.
+- Atualização simultânea das constantes (`Kp=15`, `Ki=1,25`, `Kd=3,5`, `SP=28`).
+- Fechamento da malha PID em modo simulação (`sim=1`, `SP=22 °C`), gerando `P=66,37`, `I=2,72`, `D=8,64` e cooler em `78%`.
+- Zeragem do termo integral (`{"reset_i": true}`, levando `I` a `0`) e alternância da porta simulada (`door=1` e `0`).
+
+O esquemático `hardware/kicad/camara-termica.kicad_sch` também foi verificado pelo `kicad-cli sch erc` com 0 erros e 0 avisos. A calibração de `SERVO_STEP_MS` na tampa (36 passos = 1 volta) e o ensaio térmico aquecido com a lâmpada de 60 W dependem das fontes de bancada (12 V, 6 V e fontes isoladas da lâmpada) no laboratório.
 
 ### Conclusões
 
