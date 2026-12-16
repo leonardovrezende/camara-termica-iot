@@ -40,7 +40,7 @@ Pinos livres: `D5`, `D6`, `D7`, `D8`, `D12`, `D13`, `A2` e `A3`.
 | `D1` | `PD1` | UART TX | Divisor `1 kΩ / 2,2 kΩ` antes de entrar em `P16` (RX2) do ESP32 |
 | `D2` | `PD2` | Encoder CLK (`INT0`) | `INPUT_PULLUP`, quadratura por interrupção |
 | `D3` | `PD3` | Encoder DT (`INT1`) | `INPUT_PULLUP`, quadratura por interrupção |
-| `D4` | `PD4` | Encoder SW | `INPUT_PULLUP` (clique curto edita/avança; segurar 0,8 s salva na EEPROM) |
+| `D4` | `PD4` | Encoder SW | `INPUT_PULLUP` (clique curto entra/sai da edição ou avança nas telas sem edição; segurar 0,8 s sempre vai para a próxima tela) |
 | `D9` | `PB1` | Tacômetro do cooler | Via `1 kΩ`, interrupção `PCINT1` com holdoff de 2 ms, 2 pulsos/volta |
 | `D10` | `PB2` | PWM do cooler | `OC1B` a 25 kHz, via `2x100 Ω` em série |
 | `D11` | `PB3` | PWM do servo MG996R 360° | 50 Hz por Timer2 (`1500 us` parado), via `330 Ω` |
@@ -74,7 +74,7 @@ Pinos livres: `D5`, `D6`, `D7`, `D8`, `D12`, `D13`, `A2` e `A3`.
 O servo só se move por comando manual, um passo de ~10° por vez: não há automação ligada ao cooler nem à proteção térmica.
 
 - **Dashboard:** setas `←` e `→` do teclado (ou os botões `◀ −10°` e `+10° ▶`). Cada toque publica na hora `{"servo_step": -1}` ou `{"servo_step": 1}` no tópico `.../cmd`, sem botão de confirmar. Segurar a tecla não repete o passo, e as setas são ignoradas enquanto se digita num campo. O mostrador circular e o card do topo mostram o ângulo estimado.
-- **Encoder:** tela `SERVO (TAMPA)`, a um passo anti-horário da tela inicial. Clique para entrar no modo de passos (`>GIRE: 10°/PASSO`): cada passo do encoder vira um passo do servo no mesmo sentido (horário = positivo). A linha de baixo mostra `Ang~120° (est.)`, ou `Ang~120° gira+3` com passos na fila. Novo clique sai do modo.
+- **Encoder:** tela `SERVO (TAMPA)`, a um passo anti-horário da tela inicial. Clique para entrar no modo de passos (`>GIRE: 10°/PASSO`): cada passo do encoder vira um passo do servo no mesmo sentido (horário = positivo). A linha de baixo mostra `Ang~120° (est.)`, ou `Ang~120° gira+3` com passos na fila. Novo clique sai do modo; segurar o botão por 0,8 s também sai e vai para a próxima tela.
 - **Como o passo funciona:** o MG996R 360° não informa a posição; o pulso escolhe só sentido e velocidade. Cada passo é um giro de `SERVO_STEP_MS = 60 ms` (3 quadros de 50 Hz) a `1360 us` (positivo) ou `1640 us` (negativo), seguido de `40 ms` parado, para que todo passo parta do repouso. Passos opostos na fila se cancelam, e a fila vai até 36 passos (uma volta) em cada sentido. O ângulo mostrado é só a soma dos passos (`0..359°`, começa em 0 no boot). **Calibração:** os 60 ms são estimativa; na caixa, dê 36 passos e confira se o servo deu uma volta, ajustando `SERVO_STEP_MS` (múltiplo de 20 ms) em `include/config.h`.
 
 ## 4. Esquemático oficial e guias de montagem
@@ -153,3 +153,5 @@ Comandos (ESP32 -> ATmega):
 - `SET,SIM,<0|1>*CS`, `SET,DOOR,<0|1>*CS` (porta simulada no modo SIM)
 - `SET,SERVO_STEP,<n>*CS`: `n` passos manuais do servo (o sinal é o sentido; responde `ACK,SERVO_STEP`).
 - `RESET_I*CS`, `SAVE*CS`, `PING*CS`
+
+A gravação de Setpoint, Kp, Ki e Kd na EEPROM é feita só pelo comando `SAVE` (botão `Salvar EEPROM` do dashboard, que publica `{"save": true}`). O encoder não grava na EEPROM: valores editados nele valem até o próximo reset, a menos que sejam salvos pelo dashboard.

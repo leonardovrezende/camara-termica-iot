@@ -74,10 +74,6 @@ static void task_inputs(void) {
     if (steps != 0 || press || lpress) {
         int16_t jog = 0;
         menu_handle_input(&g_menu, steps, press, lpress, &g_pid, &g_sim_mode, &jog);
-        if (g_menu.save_requested) {
-            g_menu.save_requested = false;
-            save_current_config();
-        }
         if (jog != 0) {
             servo_jog_add(&g_servo, jog);  /* cada passo do encoder = um passo do servo */
         }

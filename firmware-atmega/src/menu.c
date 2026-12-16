@@ -66,7 +66,6 @@ void menu_init(menu_state_t *m) {
     m->screen         = MENU_SCREEN_STATUS;
     m->editing        = false;
     m->dirty          = true;
-    m->save_requested = false;
 }
 
 static bool screen_is_editable(menu_screen_t s) {
@@ -80,10 +79,12 @@ void menu_handle_input(menu_state_t *m,
                        pid_ctrl_t *pid,
                        bool *sim_mode,
                        int16_t *servo_jog_steps) {
+    /* Toque longo (800 ms): sempre vai para a próxima tela, saindo da edição.
+     * O encoder não grava na EEPROM; a gravação é só pelo comando SAVE (dashboard). */
     if (long_press) {
-        m->editing        = false;
-        m->save_requested = true;
-        m->dirty          = true;
+        m->editing = false;
+        m->screen  = (menu_screen_t)((m->screen + 1U) % MENU_SCREEN_COUNT);
+        m->dirty   = true;
         return;
     }
 

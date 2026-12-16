@@ -189,11 +189,22 @@ static void test_menu_navigation_and_editing(void) {
     menu_handle_input(&m, 3, false, false, &pid, &sim, &jog);
     assert(nearf(pid.setpoint, 31.5f, 0.001f));
 
-    /* Long press -> solicita gravação na EEPROM */
+    /* Toque longo sempre muda de tela (sai da edição sem desfazer o valor).
+     * Regressão: ele salvava na EEPROM; agora a gravação é só pelo comando SAVE. */
     menu_handle_input(&m, 0, false, true, &pid, &sim, &jog);
     assert(!m.editing);
-    assert(m.save_requested);
+    assert(m.screen == MENU_SCREEN_EDIT_KP);
+    assert(nearf(pid.setpoint, 31.5f, 0.001f));
     assert(jog == 0);  /* editar o setpoint não gira o servo */
+
+    /* Em tela que não edita também avança, e na última volta ao STATUS */
+    m.screen = MENU_SCREEN_STATUS;
+    menu_handle_input(&m, 0, false, true, &pid, &sim, &jog);
+    assert(m.screen == MENU_SCREEN_PID_TERMS && !m.editing);
+    m.screen = MENU_SCREEN_EDIT_SERVO;
+    m.editing = true;
+    menu_handle_input(&m, 0, false, true, &pid, &sim, &jog);
+    assert(m.screen == MENU_SCREEN_STATUS && !m.editing && jog == 0);
 
     /* Linhas LCD sempre têm exatamente 16 caracteres */
     menu_telemetry_t tel = {32.4f, 45U, 0U, 0, false, true, SAFETY_OK, 0U, 2400U};

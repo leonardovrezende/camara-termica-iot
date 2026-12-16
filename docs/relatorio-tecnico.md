@@ -89,7 +89,7 @@ O MG996R 360° é de rotação contínua e não tem realimentação de posição
 
 ### ATmega328P (`firmware-atmega/`)
 
-Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Arduino, ocupando 17.192 bytes de flash (52,5%) e 1.167 bytes de SRAM (57,0%). Os módulos ficam separados em `src/` e `include/`:
+Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Arduino, ocupando 17.208 bytes de flash (52,5%) e 1.166 bytes de SRAM (56,9%). Os módulos ficam separados em `src/` e `include/`:
 
 - `scheduler.c`: base de tempo de 1 ms no Timer0 e despacho cooperativo.
 - `adc.c`: configuração do ADC com referência interna de 1,1 V (resolução de ~0,107 °C/step no LM35) e média de 16 leituras do `A0`, descartando a primeira conversão.
@@ -97,8 +97,8 @@ Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Ard
 - `fan_monitor.c`: converte os pulsos do tacômetro em rpm a cada 1 s e sinaliza cooler parado quando ele é comandado com 30% ou mais e fica abaixo de 300 rpm por 3 s. É um aviso, não uma falha: a proteção final continua sendo a sobretemperatura.
 - `servo_jog.c`: fila de passos manuais do servo, com duração fixa por passo, pausa entre passos, cancelamento de passos opostos e ângulo estimado (0 a 359°).
 - `encoder.c`: decodificação em quadratura via `INT0` e `INT1` usando tabela Gray code de 16 estados, imune a bounce mecânico.
-- `lcd.c` e `menu.c`: driver HD44780 pela mochila I2C PCF8574, com TWI bare metal a 100 kHz em `A4`/`A5`, detecção do endereço no boot (`0x27`, `0x3F` ou varredura das faixas do PCF8574/PCF8574A, informado em `ACK,LCD_XX`) e cache de linha. O menu rotativo tem telas de status, termos P/I/D, edição de Setpoint, Kp, Ki, Kd e modo de simulação, e a tela `SERVO`, em que cada clique do encoder vira um passo do servo. Pressão longa no botão salva a configuração na EEPROM.
-- `eeprom_cfg.c`: gravação de ganhos e setpoint na EEPROM interna com palavra mágica (`0xCA3C`) e checksum XOR.
+- `lcd.c` e `menu.c`: driver HD44780 pela mochila I2C PCF8574, com TWI bare metal a 100 kHz em `A4`/`A5`, detecção do endereço no boot (`0x27`, `0x3F` ou varredura das faixas do PCF8574/PCF8574A, informado em `ACK,LCD_XX`) e cache de linha. O menu rotativo tem telas de status, termos P/I/D, edição de Setpoint, Kp, Ki, Kd e modo de simulação, e a tela `SERVO`, em que cada clique do encoder vira um passo do servo. O clique curto entra e sai da edição (ou avança nas telas sem edição), e a pressão longa de 800 ms sempre vai para a próxima tela, saindo da edição. O encoder não grava na EEPROM.
+- `eeprom_cfg.c`: gravação de ganhos e setpoint na EEPROM interna com palavra mágica (`0xCA3C`) e checksum XOR, acionada só pelo comando `SAVE` (botão `Salvar EEPROM` do dashboard).
 - `uart.c` e `protocol.c`: USART0 a 38400 bps (`U2X0 = 1`, erro de 0,16% a 16 MHz) com buffers circulares em interrupção e frames ASCII com checksum XOR no formato `*XX`.
 - `safety.c`: supervisão de segurança independente do PID. Leituras fora da faixa física do LM35 (< 5 °C ou > 105 °C) por 300 ms indicam sensor aberto, em curto ou saturado (com pull-down de 100 kΩ em `A0`, fio solto lê 0 V). Temperatura ≥ 75 °C por 300 ms indica sobretemperatura, liberada abaixo de 70 °C. Em ambos os casos o PID fica em espera e o cooler vai a 100%; o servo não é acionado pela segurança. O código de falha segue como 14º campo da telemetria, e um watchdog de 500 ms reinicia o chip se o laço principal travar.
 - `plant_sim.c`: modelo térmico de 1ª ordem com a lâmpada sempre ligada (cooler desligado: ~46 °C; cooler a 100%: ~28 °C, com ambiente de 25 °C) selecionável em tempo real (`SIM=1`) para validar a malha fechada na bancada antes da montagem da maquete.
@@ -123,7 +123,7 @@ A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c`, `
 2. Bloqueio de windup integral sob saturação prolongada em 100%.
 3. Convergência da malha fechada em 120 s simulados (erro final inferior a 0,5 °C).
 4. Parser e validação de checksum XOR: aceitação de comandos válidos (incluindo `SET,SERVO_STEP` com sinal), rejeição de frames corrompidos e de comandos removidos, frame de 18 campos e ausência de formatação `-0.00`.
-5. Navegação, edição e formatação exata de 16 colunas no menu do LCD, incluindo os alertas de segurança.
+5. Navegação, edição e formatação exata de 16 colunas no menu do LCD, incluindo os alertas de segurança e a pressão longa que sempre avança de tela (sem gravar na EEPROM).
 6. Detecção de falha do LM35 com confirmação de 300 ms e recuperação só após 1 s de leituras válidas.
 7. Sobretemperatura com histerese (dispara em 75 °C, libera em 70 °C).
 8. Comando final do cooler: saída do PID limitada a 0–100% e ventilação máxima com qualquer falha.

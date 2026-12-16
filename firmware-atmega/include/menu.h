@@ -21,7 +21,6 @@ typedef struct {
     menu_screen_t screen;
     bool          editing;
     bool          dirty;
-    bool          save_requested;
 } menu_state_t;
 
 typedef struct {
