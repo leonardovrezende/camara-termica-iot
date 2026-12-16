@@ -449,7 +449,7 @@ polywire([r["2"], (sx + 12.70, p_g[1]), p_g])
 junction((sx + 12.70, sy))
 stub_label((sx + 12.70, sy), 5.08, "LM35_A0")
 
-note("ADC0 com Vref interno de 1,1 V (0..110 C). Falha (<5C ou >105C) forca cooler 100% e tampa aberta.", 17.78, 187.96, 1.10)
+note("ADC0 com Vref interno de 1,1 V (0..110 C). Falha (<5C ou >105C) forca cooler 100% (servo so manual).", 17.78, 187.96, 1.10)
 
 
 # -------------------- BLOCO 3: CONTROLADOR ARDUINO UNO (ATmega328P) --------------------

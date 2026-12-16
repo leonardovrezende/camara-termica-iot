@@ -4333,7 +4333,7 @@
 		(effects (font (size 1.27 1.27)) (justify left bottom))
 		(uuid "63419d80-d568-57b9-bee7-95b53d29c43a")
 	)
-	(text "ADC0 com Vref interno de 1,1 V (0..110 C). Falha (<5C ou >105C) forca cooler 100% e tampa aberta." (at 17.78 187.96 0)
+	(text "ADC0 com Vref interno de 1,1 V (0..110 C). Falha (<5C ou >105C) forca cooler 100% (servo so manual)." (at 17.78 187.96 0)
 		(effects (font (size 1.1 1.1)) (justify left))
 		(uuid "a6645246-881d-5835-9b34-789120af9ce2")
 	)

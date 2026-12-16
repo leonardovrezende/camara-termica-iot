@@ -3,7 +3,7 @@
  * Disciplina: Sistemas Embarcados I (ELE15942) — Projeto C
  *
  * Conexão física na maquete (UART2 @ 38400 bps):
- *   GPIO16 (RX2) <- Divisor 1k/2k <- Arduino Uno D1 (TX)
+ *   GPIO16 (RX2) <- Divisor 1k/2,2k <- Arduino Uno D1 (TX)
  *   GPIO17 (TX2) -> Arduino Uno D0 (RX)
  *   GND          -- Arduino Uno GND
  *
