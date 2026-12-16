@@ -463,6 +463,57 @@ static void test_servo_jog_steps(void) {
     assert(c.pos == (360U / SERVO_STEP_DEG) * frames && j.angle_deg == 0U);
 }
 
+/* Regressão: ruído de 25 kHz acoplado no fio do tacômetro (D9) durante PWM
+ * intermediário (1..99%) não pode inflar o RPM; pulsos reais do Delta 80 mm
+ * (~3,5 ms LOW a 4.300 rpm) devem ser contados integralmente. */
+static void test_tach_crosstalk_filter(void) {
+    tach_filter_t tf;
+    tach_filter_init(&tf);
+
+    /* 1. Cooler parado recebendo glitches de 25 kHz (LOW por < 40 us e volta a HIGH)
+     *    mesmo quando o tick de 1 ms cai exatamente durante o glitch: deve dar 0 pulsos */
+    uint16_t false_pulses = 0U;
+    for (int ms = 0; ms < 1000; ms++) {
+        if (tach_filter_edge(&tf, true))  false_pulses++;
+        if (tach_filter_tick_1ms(&tf, true)) false_pulses++;
+        if (tach_filter_edge(&tf, false)) false_pulses++;
+    }
+    assert(false_pulses == 0U);
+
+    /* 2. Cooler real girando a ~4.285 rpm (período 7 ms: 3 ms LOW + 4 ms HIGH com
+     *    glitches de 25 kHz na metade HIGH) ao longo de 1 s (~142 pulsos) */
+    tach_filter_init(&tf);
+    uint16_t real_pulses = 0U;
+    for (int ms = 0; ms < 1000; ms++) {
+        int phase = ms % 7;
+        if (phase == 0) {
+            if (tach_filter_edge(&tf, true)) real_pulses++;
+        } else if (phase == 3) {
+            if (tach_filter_edge(&tf, false)) real_pulses++;
+        }
+        bool pin_low = (phase < 3);
+        if (pin_low) {
+            if (tach_filter_tick_1ms(&tf, true)) real_pulses++;
+        } else {
+            /* Glitches de 25 kHz na metade HIGH */
+            if (tach_filter_edge(&tf, true))  real_pulses++;
+            if (tach_filter_tick_1ms(&tf, true)) real_pulses++;
+            if (tach_filter_edge(&tf, false)) real_pulses++;
+        }
+    }
+    uint16_t rpm = fan_rpm_from_pulses(real_pulses, 1000U);
+    assert(rpm >= 4100U && rpm <= 4450U);
+
+    /* 3. Pino travado em LOW (ímã parado sobre o sensor Hall): conta no máximo 1 vez */
+    tach_filter_init(&tf);
+    uint16_t stuck_pulses = 0U;
+    if (tach_filter_edge(&tf, true)) stuck_pulses++;
+    for (int ms = 0; ms < 500; ms++) {
+        if (tach_filter_tick_1ms(&tf, true)) stuck_pulses++;
+    }
+    assert(stuck_pulses <= 1U);
+}
+
 int main(void) {
     test_pid_cooling_direction_and_terms();
     test_pid_anti_windup();
@@ -476,6 +527,7 @@ int main(void) {
     test_fan_rpm_and_stall();
     test_menu_servo_jog();
     test_servo_jog_steps();
-    printf("ALL TESTS PASSED (12/12)\n");
+    test_tach_crosstalk_filter();
+    printf("ALL TESTS PASSED (13/13)\n");
     return 0;
 }

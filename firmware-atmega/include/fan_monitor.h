@@ -16,9 +16,25 @@ typedef struct {
     bool    stalled;
 } fan_monitor_t;
 
+/* Filtro de pulsos do tacômetro (D9): exige sinal LOW contínuo por pelo menos
+ * TACH_MIN_LOW_TICKS ticks de 1 ms (1 a 2 ms sem retorno a HIGH), rejeitando
+ * acoplamento do PWM de 25 kHz (< 40 us) sem perder pulsos reais do Delta 80 mm. */
+#define TACH_MIN_LOW_TICKS  2U
+
+typedef struct {
+    uint8_t low_ticks;
+    bool    counted;
+} tach_filter_t;
+
 uint16_t fan_rpm_from_pulses(uint16_t pulses, uint16_t window_ms);
 void     fan_monitor_init(fan_monitor_t *f);
 /* Chamada uma vez por segundo; devolve WARN_FAN_STALL ou 0. */
 uint8_t  fan_monitor_update(fan_monitor_t *f, uint8_t cooler_pct, uint16_t rpm);
+
+void     tach_filter_init(tach_filter_t *t);
+/* Chamada na borda do pino (PCINT1): retorna true se contar um pulso na borda. */
+bool     tach_filter_edge(tach_filter_t *t, bool pin_low);
+/* Chamada a cada 1 ms (Timer0): retorna true quando um pulso LOW estável é confirmado. */
+bool     tach_filter_tick_1ms(tach_filter_t *t, bool pin_low);
 
 #endif /* FAN_MONITOR_H */

@@ -1,5 +1,6 @@
 #include "actuators.h"
 #include "config.h"
+#include "fan_monitor.h"
 #include <avr/interrupt.h>
 #include <avr/io.h>
 
@@ -10,8 +11,8 @@
 #define SERVO_MAX_CHUNK     250U
 
 static uint8_t  g_cooler_pct = 0U;
-static volatile uint16_t g_tach_pulses     = 0U;
-static volatile uint8_t  g_tach_holdoff_ms = 0U;
+static volatile uint16_t g_tach_pulses       = 0U;
+static tach_filter_t     g_tach_filter;
 static volatile uint16_t g_servo_pulse_ticks = (SERVO_STOP_US / SERVO_TICK_US);
 
 /* Estado interno da máquina de pulsos do Timer2 (acessado só na ISR) */
@@ -44,11 +45,11 @@ void actuators_init(void) {
     TCCR1B = (1U << WGM13)  | (1U << CS10);
 
     /* PB1 (D9) = tacômetro (coletor aberto, 2 pulsos/volta) via 1k em série,
-     * com pull-up interno e interrupção PCINT1 + holdoff de 2 ms (rejeita bounce
-     * e capta pulsos curtos do Delta 80 mm até 15.000 rpm). */
+     * com pull-up interno; PCINT1 zera a janela em qualquer retorno a HIGH e o
+     * Timer0 (1 ms) só confirma pulsos que permaneçam LOW contínuos (rejeita 25 kHz). */
     DDRB   &= (uint8_t)~(1U << PB1);
     PORTB  |= (1U << PB1);
-    g_tach_holdoff_ms = 0U;
+    tach_filter_init(&g_tach_filter);
     PCMSK0 |= (1U << PCINT1);
     PCICR  |= (1U << PCIE0);
 
@@ -103,15 +104,16 @@ void actuators_set_servo_us(uint16_t pulse_us) {
 }
 
 void actuators_poll_tach_1ms(void) {
-    if (g_tach_holdoff_ms > 0U) {
-        g_tach_holdoff_ms--;
+    bool pin_low = ((PINB & (1U << PB1)) == 0U);
+    if (tach_filter_tick_1ms(&g_tach_filter, pin_low)) {
+        g_tach_pulses++;
     }
 }
 
 ISR(PCINT0_vect) {
-    if ((PINB & (1U << PB1)) == 0U && g_tach_holdoff_ms == 0U) {
+    bool pin_low = ((PINB & (1U << PB1)) == 0U);
+    if (tach_filter_edge(&g_tach_filter, pin_low)) {
         g_tach_pulses++;
-        g_tach_holdoff_ms = 2U;
     }
 }
 

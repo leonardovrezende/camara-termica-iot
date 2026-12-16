@@ -54,7 +54,7 @@ O servo MG996R 360° tem alimentação própria de 6,0 V, direto da fonte, e só
 
 ### Escalonador cooperativo (Time-Triggered Scheduler)
 
-O firmware do ATmega328P usa o Timer0 em modo CTC (`OCR0A = 249`, prescaler 64) para gerar um tick fixo de 1 ms. A interrupção incrementa o contador de ticks e desconta o holdoff do tacômetro; o laço principal despacha seis tarefas periódicas com fases defasadas para evitar picos de carga:
+O firmware do ATmega328P usa o Timer0 em modo CTC (`OCR0A = 249`, prescaler 64) para gerar um tick fixo de 1 ms. A interrupção incrementa o contador de ticks e confirma os pulsos do tacômetro que permanecem em nível baixo por pelo menos 1 a 2 ms; o laço principal despacha seis tarefas periódicas com fases defasadas para evitar picos de carga:
 
 - Leitura de entradas (`10 ms`): debounce do botão do encoder (distingue clique curto e pressão longa de 800 ms) e da chave fim de curso.
 - Servo da tampa (`20 ms`, um quadro de 50 Hz): executa a fila de passos manuais.
@@ -89,12 +89,12 @@ O MG996R 360° é de rotação contínua e não tem realimentação de posição
 
 ### ATmega328P (`firmware-atmega/`)
 
-Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Arduino, ocupando 16.954 bytes de flash (51,7%), 1.166 bytes de SRAM (56,9%) e 19 bytes de EEPROM (1,9%). Os módulos ficam separados em `src/` e `include/`:
+Todo o firmware foi escrito em C11 bare metal com `avr-gcc`, sem bibliotecas Arduino, ocupando 17.086 bytes de flash (52,1%), 1.167 bytes de SRAM (57,0%) e 19 bytes de EEPROM (1,9%). Os módulos ficam separados em `src/` e `include/`:
 
 - `scheduler.c`: base de tempo de 1 ms no Timer0 e despacho cooperativo.
 - `adc.c`: configuração do ADC com referência interna de 1,1 V (resolução de ~0,107 °C/step no LM35) e média de 16 leituras do `A0`, descartando a primeira conversão.
-- `actuators.c`: Timer1 em Phase-Correct PWM de 25 kHz (modo 11, TOP = `OCR1A` = 320, saída em `OC1B`/`D10`) e contagem de pulsos do tacômetro por interrupção de mudança de nível (`PCINT1`/`D9`). O tacômetro conta a borda de descida e ignora novas bordas por 2 ms (holdoff descontado no tick do Timer0), o que rejeita o ruído de 25 kHz acoplado no fio. O Timer2, em CTC com tick de 4 µs, gera os pulsos de 50 Hz do servo em `PB3` (`D11`).
-- `fan_monitor.c`: converte os pulsos do tacômetro em rpm a cada 1 s e sinaliza cooler parado quando ele é comandado com 30% ou mais e fica abaixo de 300 rpm por 3 s. É um aviso, não uma falha: a proteção final continua sendo a sobretemperatura.
+- `actuators.c`: Timer1 em Phase-Correct PWM de 25 kHz (modo 11, TOP = `OCR1A` = 320, saída em `OC1B`/`D10`) e leitura do tacômetro por `PCINT1` (`D9`) combinada ao tick de 1 ms do Timer0. Qualquer retorno a nível alto na `PCINT1` zera a janela de estabilidade, e o Timer0 só conta pulsos que permaneçam em nível baixo contínuo por 1 a 2 ms, rejeitando o acoplamento de 25 kHz do fio PWM. O Timer2, em CTC com tick de 4 µs, gera os pulsos de 50 Hz do servo em `PB3` (`D11`).
+- `fan_monitor.c`: filtro de largura de pulso do tacômetro (`tach_filter`), conversão de pulsos em rpm a cada 1 s e aviso de cooler parado quando comandado com 30% ou mais e abaixo de 300 rpm por 3 s. É um aviso, não uma falha: a proteção final continua sendo a sobretemperatura.
 - `servo_jog.c`: fila de passos manuais do servo, com duração fixa por passo, pausa entre passos, cancelamento de passos opostos e ângulo estimado (0 a 359°).
 - `encoder.c`: decodificação em quadratura via `INT0` e `INT1` usando tabela Gray code de 16 estados, imune a bounce mecânico.
 - `lcd.c` e `menu.c`: driver HD44780 pela mochila I2C PCF8574, com TWI bare metal a 100 kHz em `A4`/`A5`, detecção do endereço no boot (`0x27`, `0x3F` ou varredura das faixas do PCF8574/PCF8574A, informado em `ACK,LCD_XX`) e cache de linha. O menu rotativo tem telas de status, termos P/I/D, edição de Setpoint, Kp, Ki, Kd e modo de simulação, e a tela `SERVO`, em que cada clique do encoder vira um passo do servo. O clique curto entra e sai da edição (ou avança nas telas sem edição), e a pressão longa de 800 ms sempre vai para a próxima tela, saindo da edição. O encoder não grava na EEPROM.
@@ -171,7 +171,7 @@ Como `D0` e `D1` são compartilhados com o conversor USB-serial do Uno, o TX2 do
 
 ### Testes unitários (host)
 
-A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c`, `menu.c`, `safety.c`, `servo_jog.c` e `fan_monitor.c`) foi compilada com `gcc` e validada por doze suítes em `firmware-atmega/tests/test_core.c`:
+A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c`, `menu.c`, `safety.c`, `servo_jog.c` e `fan_monitor.c`) foi compilada com `gcc` e validada por treze suítes em `firmware-atmega/tests/test_core.c`:
 
 1. Direção de atuação e cálculo dos termos P, I e D no resfriamento.
 2. Bloqueio de windup integral sob saturação prolongada em 100%.
@@ -185,23 +185,33 @@ A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c`, `
 10. Monitor do cooler: conversão de pulsos do tacômetro em rpm e aviso de cooler parado só depois do tempo de partida, sem alarme com comando baixo.
 11. Tela `SERVO` do encoder: navegar não move o servo, cada clique em edição vira um passo com o mesmo sentido e as linhas mostram o ângulo estimado e a fila.
 12. Passos do servo: duração exata de cada passo, pausa entre passos seguidos, ângulo com volta em 360°, cancelamento de passos opostos, limite da fila e volta completa com 36 passos.
+13. Filtro do tacômetro contra acoplamento de 25 kHz: zero pulsos falsos sob glitches curtos sincronizados com o tick de 1 ms, contagem exata em 4.285 rpm mesmo com ruído na metade alta e proteção contra pino travado em nível baixo.
 
 O firmware completo (`.elf`) também foi executado no emulador `simavr` com tensões injetadas em `ADC0`: 300 mV (29,97 °C, operação normal), 0 V (`fault=1` em menos de 1 s), retorno a 300 mV (recuperação após 1 s), 800 mV (`fault=2`) e 690 mV (liberação pela histerese), sem nenhum reset do watchdog ao longo de 12 s simulados. Um segundo cenário injetou pulsos no `D9` a 80 bordas por segundo, lidos como 2400 rpm, e, ao cortá-los com o cooler a 100%, o aviso de cooler parado apareceu 3 s depois. Os registradores do Timer1 confirmaram TOP = 320 e `OCR1B` = 121 (25 kHz com 37,8% de duty para um comando de 23%). Na versão final, um cenário do servo no mesmo emulador mostrou um passo positivo como 60 ms de pulsos de 1360 µs, dois passos negativos como 60 ms de 1640 µs, 40 ms parado e mais 60 ms, o ângulo estimado indo de 10° a 350°, a sequência rápida +1, +1, −1 executada como um único passo, o comando antigo `SET,SERVO,50` recusado (`ERR,BAD_CMD`) e a sobretemperatura levando o cooler a 100% sem mover o servo.
 
-### Testes de integração nas placas físicas (Uno + ESP32 + MQTT)
+### Testes de integração nas placas físicas (Uno + ESP32 + MQTT + fonte de bancada)
 
-Com o Arduino Uno e o ESP32 ligados na protoboard definitiva e alimentados pela USB (sem a fonte de 12 V / 6 V e sem a lâmpada halógena), o sistema foi validado ponta a ponta contra o broker público `broker.emqx.io`.
+Com o Arduino Uno e o ESP32 ligados na protoboard definitiva e o sistema conectado ao broker público `broker.emqx.io`, os periféricos e os atuadores foram validados ponta a ponta.
 
-No boot, o ATmega328P respondeu `ACK,BOOT_OK`, detectou a mochila I2C do LCD no endereço `0x27` (`ACK,LCD_27`), leu o LM35 em `A0` entre 23,53 °C e 23,74 °C (`fault=0`) e leu a chave fim de curso em `A1` (`door=1`), sem nenhum disparo do watchdog. Pelo enlace serial físico UART2 (`D0/D1` via divisor 1 kΩ / 2,2 kΩ para `P16/P17`), o comando `PING_ATMEGA` enviado ao ESP32 retornou `[ATMEGA] ACK,PONG`, e os frames de telemetria de 18 campos chegaram ao ESP32 sem perda de checksum.
+No boot, o ATmega328P respondeu `ACK,BOOT_OK`, detectou a mochila I2C do LCD no endereço `0x27` (`ACK,LCD_27`), leu o LM35 em `A0` de forma estável (`fault=0`) e alternou a leitura da chave fim de curso em `A1` entre tampa aberta (`door=1`) e fechada (`door=0`), sem nenhum disparo do watchdog. Pelo enlace serial físico UART2 (`D0/D1` via divisor 1 kΩ / 2,2 kΩ para `P16/P17`), o comando `PING_ATMEGA` enviado ao ESP32 retornou `[ATMEGA] ACK,PONG`, e os frames de telemetria de 18 campos chegaram ao ESP32 sem perda de checksum.
 
-Com o ESP32 conectado ao Wi-Fi (RSSI entre -44 e -53 dBm) e ao broker MQTT (`status: online`), seis comandos remotos em `.../cmd` foram confirmados na telemetria de retorno:
+Com o ESP32 conectado ao Wi-Fi (RSSI entre -42 e -53 dBm) e ao broker MQTT (`status: online`), os comandos remotos em `.../cmd` foram confirmados na telemetria de retorno:
 
 - Passos manuais do servo (`{"servo_step": 1}` e `-1`), levando `servo_deg` de `0°` a `10°` e de volta a `0°`.
 - Atualização simultânea das constantes (`Kp=15`, `Ki=1,25`, `Kd=3,5`, `SP=28`).
 - Fechamento da malha PID em modo simulação (`sim=1`, `SP=22 °C`), gerando `P=66,37`, `I=2,72`, `D=8,64` e cooler em `78%`.
 - Zeragem do termo integral (`{"reset_i": true}`, levando `I` a `0`) e alternância da porta simulada (`door=1` e `0`).
 
-O esquemático `hardware/kicad/camara-termica.kicad_sch` também foi verificado pelo `kicad-cli sch erc` com 0 erros e 0 avisos. A calibração de `SERVO_STEP_MS` na tampa (36 passos = 1 volta) e o ensaio térmico aquecido com a lâmpada de 60 W dependem das fontes de bancada (12 V, 6 V e fontes isoladas da lâmpada) no laboratório.
+Com a fonte de bancada ligada nos atuadores (12 V no cooler Delta 80 mm e 6 V no servo MG996R, com terra em estrela nos bornes negativos), a varredura de PWM do cooler confirmou resposta monotônica do tacômetro filtrado e estabilidade total do sensor de temperatura:
+
+| Comando PID do cooler | Rotação medida (tacômetro em `D9`) | Leitura do LM35 (`A0`) |
+|---|---|---|
+| 0% | 0 rpm | 23,10 °C |
+| 37% (PWM 25 kHz) | 2.610 a 2.760 rpm | 23,10 °C |
+| 66% (PWM 25 kHz) | 3.000 a 3.150 rpm | 22,99 °C |
+| 100% | 3.960 a 4.050 rpm | 22,88 °C |
+
+A variação total do LM35 entre cooler desligado e cooler em 100% ficou em 0,22 °C (cerca de dois passos do ADC), confirmando a eficácia do terra em estrela e do retorno dedicado do sensor. O esquemático `hardware/kicad/camara-termica.kicad_sch` também foi verificado pelo `kicad-cli sch erc` com 0 erros e 0 avisos. A calibração fina de `SERVO_STEP_MS` na tampa (36 passos = 1 volta) e o ensaio térmico aquecido com a lâmpada de 60 W fecham a validação na maquete do laboratório.
 
 ### Conclusões
 

@@ -22,13 +22,13 @@
  *   PC5 (A5)  : SCL
  *
  * Atuadores (PWM por hardware/timer, zero conflito; potência direta da fonte):
- *   Timer0    : Tick 1 ms (Time-Triggered Scheduler + holdoff de 2 ms do tacômetro)
+ *   Timer0    : Tick 1 ms (Time-Triggered Scheduler + confirmação de largura do tacômetro)
  *   Timer1    : Phase-Correct PWM 25 kHz (modo 11, TOP = OCR1A = 320, prescaler 1),
  *               padrão de cooler de 4 fios
  *     PB2 (D10) / OC1B : fio azul (PWM) do cooler 12 V 4 fios, via 200R em série
  *     PB1 (D9)         : tacômetro (coletor aberto, 2 pulsos/volta), via 1k em série,
- *                        com pull-up interno; PCINT1 conta a borda de descida e ignora
- *                        novas bordas por 2 ms (holdoff no Timer0, rejeita ruído 25 kHz)
+ *                        com pull-up interno; PCINT1 cancela qualquer retorno a HIGH e o
+ *                        Timer0 confirma apenas pulsos LOW contínuos (>= 1..2 ms)
  *   Timer2    : CTC 4 us/tick -> PWM 50 Hz (20 ms) para o servo da tampa (passos manuais)
  *     PB3 (D11)        : fio laranja (PWM) do servo TowerPro MG996R, via 330R em série
  *                        (alimentação direta de 6,0 V / 2,5 A da fonte)

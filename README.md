@@ -26,7 +26,7 @@ Links diretos: [Dashboard Web ao vivo](https://leonardovrezende.github.io/camara
 
 | Timer | Modo | Frequência | Uso |
 |---|---|---|---|
-| Timer0 | CTC (`OCR0A = 249`, prescaler 64) | 1000 Hz (1 ms) | Tick do escalonador e holdoff de 2 ms do tacômetro (`D9`) |
+| Timer0 | CTC (`OCR0A = 249`, prescaler 64) | 1000 Hz (1 ms) | Tick do escalonador e confirmação de largura (1 a 2 ms) do tacômetro (`D9`) |
 | Timer1 | Phase-Correct PWM modo 11 (`OCR1A = 320`, prescaler 1) | 25 kHz | `OC1B` (`D10`): sinal PWM do cooler 4 fios |
 | Timer2 | CTC (`4 us/tick`, prescaler 64) | 50 Hz (20 ms) | `PB3` (`D11`): pulso de 1500 us (parado), 1360 us (sentido positivo) e 1640 us (sentido negativo) do servo MG996R 360° |
 
@@ -43,7 +43,7 @@ Pinos livres: `D5`, `D6`, `D7`, `D8`, `D12`, `D13`, `A2` e `A3`.
 | `D2` | `PD2` | Encoder CLK (`INT0`) | `INPUT_PULLUP`, quadratura por interrupção |
 | `D3` | `PD3` | Encoder DT (`INT1`) | `INPUT_PULLUP`, quadratura por interrupção |
 | `D4` | `PD4` | Encoder SW | `INPUT_PULLUP` (clique curto entra/sai da edição ou avança nas telas sem edição; segurar 0,8 s sempre vai para a próxima tela) |
-| `D9` | `PB1` | Tacômetro do cooler | Via `1 kΩ`, interrupção `PCINT1` com holdoff de 2 ms, 2 pulsos/volta |
+| `D9` | `PB1` | Tacômetro do cooler | Via `1 kΩ`, `PCINT1` + confirmação LOW contínua no Timer0 (1 a 2 ms), 2 pulsos/volta |
 | `D10` | `PB2` | PWM do cooler | `OC1B` a 25 kHz, via `2x100 Ω` em série |
 | `D11` | `PB3` | PWM do servo MG996R 360° | 50 Hz por Timer2 (`1500 us` parado), via `330 Ω` |
 | `A0` | `PC0` | LM35 (`Vout`) | `ADC0` com referência interna `1,1 V` (0 a 110 °C), pull-down de `100 kΩ` e GND dedicado ao 2º pino GND do Uno |
