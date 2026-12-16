@@ -132,9 +132,9 @@ bool proto_parse_command(const char *raw_line, proto_cmd_t *out) {
         out->type = PROTO_CMD_SET_DOOR;
         return true;
     }
-    if (strcmp(key, "SERVO") == 0) {
+    if (strcmp(key, "SERVO_STEP") == 0) {
         if (!parse_float_field(val, &out->val1)) return false;
-        out->type = PROTO_CMD_SET_SERVO;
+        out->type = PROTO_CMD_SERVO_STEP;
         return true;
     }
     if (strcmp(key, "PID") == 0) {
@@ -227,11 +227,11 @@ void proto_format_telemetry(char *buf,
                             uint8_t fault,
                             uint8_t warn_flags,
                             uint16_t fan_rpm,
-                            uint8_t servo_pct,
-                            uint8_t servo_target_pct) {
-    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,warn,rpm,servo,servo_sp*CS\n
-     * 18 campos: temp = LM35 (A0), warn = WARN_FAN_STALL, servo = abertura estimada da
-     * tampa (0..100%), servo_sp = alvo do controle manual (0..100%). */
+                            uint16_t servo_deg,
+                            int8_t servo_pending) {
+    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,warn,rpm,servo_deg,servo_pend*CS\n
+     * 18 campos: temp = LM35 (A0), warn = WARN_FAN_STALL, servo_deg = ângulo estimado do
+     * servo (0..359, soma dos passos), servo_pend = passos ainda não concluídos (com sinal). */
     uint8_t pos = 0;
     pos = append_str(buf, pos, buf_size, "T,");
     pos = append_fixed2(buf, pos, buf_size, temp_c);
@@ -264,9 +264,13 @@ void proto_format_telemetry(char *buf,
     pos = append_char(buf, pos, buf_size, ',');
     pos = append_uint(buf, pos, buf_size, fan_rpm);
     pos = append_char(buf, pos, buf_size, ',');
-    pos = append_uint(buf, pos, buf_size, servo_pct);
+    pos = append_uint(buf, pos, buf_size, servo_deg);
     pos = append_char(buf, pos, buf_size, ',');
-    pos = append_uint(buf, pos, buf_size, servo_target_pct);
+    if (servo_pending < 0) {
+        pos = append_char(buf, pos, buf_size, '-');
+    }
+    pos = append_uint(buf, pos, buf_size,
+                      (uint32_t)(servo_pending < 0 ? -(int16_t)servo_pending : servo_pending));
     finalize_frame(buf, pos, buf_size);
 }
 

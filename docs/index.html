@@ -286,6 +286,33 @@
 
     button.primary:hover { background: #67d3ff; }
 
+    /* Passos do servo: botões e mostrador do ângulo estimado */
+    .jog {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .jog button { flex: 1; font-size: 0.95rem; }
+    .jog button.pressed { background: var(--accent); color: #06131f; border-color: transparent; }
+    .dial { width: 104px; height: 104px; flex: none; }
+    .dial .ring { fill: none; stroke: var(--border); stroke-width: 6; }
+    .dial .tick { stroke: var(--muted); stroke-width: 1.5; }
+    .dial .ptr  { stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }
+    .dial .hub  { fill: var(--accent); }
+    .dial text  { fill: var(--text); font-size: 15px; font-weight: 600; text-anchor: middle; }
+    kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      padding: 1px 6px;
+      border: 1px solid var(--border);
+      border-bottom-width: 2px;
+      border-radius: 5px;
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
     button.danger {
       border-color: rgba(239, 68, 68, 0.45);
       color: #fecaca;
@@ -398,9 +425,9 @@
       <div class="bar-bg"><div class="bar-fill" id="barCooler"></div></div>
     </div>
     <div class="card">
-      <div class="kpi-label">Tampa / Servo MG996R (50 Hz)</div>
-      <div class="kpi-value num" id="kpiServo">-- %</div>
-      <div class="kpi-sub" id="kpiServoHint">Fechada · controle manual</div>
+      <div class="kpi-label">Servo MG996R 360° (passos)</div>
+      <div class="kpi-value num" id="kpiServo">-- °</div>
+      <div class="kpi-sub" id="kpiServoHint">Ângulo estimado pela soma dos passos</div>
       <div class="bar-bg"><div class="bar-fill" id="barServo"></div></div>
     </div>
   </section>
@@ -483,17 +510,22 @@
         </div>
 
         <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
-          <div class="kpi-label" style="margin-bottom: 8px;">Tampa (servo) · controle manual</div>
-          <label class="field">
-            <span class="field-head"><span>Abertura desejada</span><code id="servoSliderVal">0 %</code></span>
-            <input type="range" id="inServo" min="0" max="100" step="10" value="0">
-          </label>
-          <div class="btn-row">
-            <button id="btnServoClose" title="Gira até o fim de curso fechar">Fechar</button>
-            <button class="primary" id="btnServoMove">Mover para 0 %</button>
-            <button id="btnServoOpen">Abrir 100 %</button>
+          <div class="kpi-label" style="margin-bottom: 8px;">Servo da tampa · passos manuais</div>
+          <div class="jog">
+            <button id="btnJogNeg" title="Seta ← do teclado" aria-label="Um passo de 10 graus no sentido negativo">◀ −10°</button>
+            <svg class="dial" viewBox="0 0 100 100" role="img" aria-label="Ângulo estimado do servo">
+              <circle class="ring" cx="50" cy="50" r="44"></circle>
+              <line class="tick" x1="50" y1="3" x2="50" y2="12"></line>
+              <line class="tick" x1="97" y1="50" x2="88" y2="50"></line>
+              <line class="tick" x1="50" y1="97" x2="50" y2="88"></line>
+              <line class="tick" x1="3" y1="50" x2="12" y2="50"></line>
+              <g id="dialPtr"><line class="ptr" x1="50" y1="50" x2="50" y2="14"></line></g>
+              <circle class="hub" cx="50" cy="50" r="4"></circle>
+              <text x="50" y="76" id="dialTxt">0°</text>
+            </svg>
+            <button id="btnJogPos" title="Seta → do teclado" aria-label="Um passo de 10 graus no sentido positivo">+10° ▶</button>
           </div>
-          <div class="kpi-sub" id="servoCtlHint" style="margin-top: 8px;">A tampa só se move por este controle ou pelo encoder (tela TAMPA). A segurança térmica age só no cooler.</div>
+          <div class="kpi-sub" id="servoCtlHint" style="margin-top: 8px;">Use as setas <kbd>←</kbd> <kbd>→</kbd> do teclado ou os botões: cada toque envia na hora um passo de ~10°. O servo contínuo não informa a posição; o mostrador soma os passos. A segurança térmica age só no cooler.</div>
         </div>
 
         <div class="toast" id="toast"></div>
@@ -523,7 +555,6 @@
     let currentSim = 0;
     let currentDoor = 0;
     const WARN_FAN_STALL = 8;
-    let servoTouchedAt = 0;  /* evita que a telemetria sobrescreva o controle enquanto o usuário mexe */
     let lastRxTime = 0;
 
     const $ = (id) => document.getElementById(id);
@@ -602,38 +633,30 @@
 
     function currentSimFlag(d) { return Number(d.sim || 0) === 1; }
 
-    /* ---------------- Tampa (servo 360°, controle manual) ---------------- */
-    function clampPct(v) { return Math.min(100, Math.max(0, Math.round(Number(v) || 0))); }
-
-    function updateServoLabels() {
-      const v = clampPct($("inServo").value);
-      $("servoSliderVal").textContent = `${v} %`;
-      $("btnServoMove").textContent = `Mover para ${v} %`;
-    }
-
+    /* ---------------- Servo 360° em passos manuais ---------------- */
     function updateServo(d) {
-      const pos = clampPct(d.servo);
-      const sp  = d.servo_sp === undefined ? pos : clampPct(d.servo_sp);
-
-      $("kpiServo").textContent = `${pos} %`;
-      $("barServo").style.width = `${pos}%`;
-      let hint;
-      if (pos < sp)      hint = `Abrindo até ${sp}%`;
-      else if (pos > sp) hint = sp === 0 ? "Fechando até o fim de curso" : `Fechando até ${sp}%`;
-      else               hint = sp === 0 ? "Fechada · controle manual" : `Aberta em ${sp}% · controle manual`;
-      $("kpiServoHint").textContent = hint;
-      if (Date.now() - servoTouchedAt > 4000) {
-        $("inServo").value = sp;
-        updateServoLabels();
-      }
+      const deg  = ((Math.round(Number(d.servo_deg) || 0) % 360) + 360) % 360;
+      const pend = Math.round(Number(d.servo_pend) || 0);
+      $("kpiServo").textContent = `~${deg}°`;
+      $("barServo").style.width = `${(deg / 360) * 100}%`;
+      $("kpiServoHint").textContent = pend === 0
+        ? "Parado · ângulo estimado pela soma dos passos"
+        : `Girando: ${pend > 0 ? "+" : ""}${pend} passo${Math.abs(pend) === 1 ? "" : "s"} na fila`;
+      $("dialPtr").setAttribute("transform", `rotate(${deg} 50 50)`);
+      $("dialTxt").textContent = `${deg}°`;
     }
 
-    function sendServo(v) {
-      v = clampPct(v);
-      servoTouchedAt = Date.now();
-      $("inServo").value = v;
-      updateServoLabels();
-      sendCmd({ servo: v }, v === 0 ? "Fechando a tampa até o fim de curso." : `Tampa: alvo ${v}%.`);
+    /* Cada toque (seta do teclado ou botão) publica na hora um passo, sem confirmação */
+    function sendJog(steps) {
+      if (!client || !client.connected) {
+        toast("Broker MQTT desconectado. Verifique a conexão antes de enviar.", true);
+        return;
+      }
+      const prefix = $("inPrefix").value.trim();
+      client.publish(`${prefix}/cmd`, JSON.stringify({ servo_step: steps }));
+      const btn = $(steps > 0 ? "btnJogPos" : "btnJogNeg");
+      btn.classList.add("pressed");
+      setTimeout(() => btn.classList.remove("pressed"), 150);
     }
 
     /* ---------------- Telemetria ---------------- */
@@ -790,10 +813,19 @@
       sendCmd({ door: next }, next ? "Porta simulada: ABERTA." : "Porta simulada: FECHADA.");
     });
 
-    $("inServo").addEventListener("input", () => { servoTouchedAt = Date.now(); updateServoLabels(); });
-    $("btnServoMove").addEventListener("click", () => sendServo($("inServo").value));
-    $("btnServoClose").addEventListener("click", () => sendServo(0));
-    $("btnServoOpen").addEventListener("click", () => sendServo(100));
+    $("btnJogNeg").addEventListener("click", () => sendJog(-1));
+    $("btnJogPos").addEventListener("click", () => sendJog(1));
+    /* Setas ← → do teclado: um passo por toque (segurar a tecla não repete) e nunca
+     * enquanto se digita num campo (setpoint, ganhos, broker) */
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      const t = e.target;
+      if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      sendJog(e.key === "ArrowRight" ? 1 : -1);
+    });
 
     $("btnReconnect").addEventListener("click", connectMqtt);
 

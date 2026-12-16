@@ -17,6 +17,7 @@
 #include "protocol.h"
 #include "plant_sim.h"
 #include "safety.h"
+#include "servo_jog.h"
 #include "fan_monitor.h"
 
 /* Estado global do sistema */
@@ -24,7 +25,7 @@ static pid_ctrl_t     g_pid;
 static menu_state_t   g_menu;
 static plant_sim_t    g_sim;
 static safety_state_t  g_safety;
-static servo360_ctrl_t g_servo;
+static servo_jog_t     g_servo;
 static fan_monitor_t   g_fan;
 
 static float    g_temp_c       = 25.0f;  /* LM35 (A0) ou planta simulada */
@@ -57,8 +58,8 @@ static void send_telemetry_frame(void) {
                            (uint8_t)g_safety.fault,
                            g_fan_warn,
                            g_fan_rpm,
-                           actuators_get_servo_pct(),
-                           g_servo.target_pct);
+                           g_servo.angle_deg,
+                           servo_jog_pending(&g_servo));
     uart_puts(tx);
 }
 
@@ -71,40 +72,33 @@ static void task_inputs(void) {
     bool   lpress  = encoder_take_long_press();
 
     if (steps != 0 || press || lpress) {
-        uint8_t servo_target = g_servo.target_pct;
-        menu_handle_input(&g_menu, steps, press, lpress, &g_pid, &g_sim_mode, &servo_target);
+        int16_t jog = 0;
+        menu_handle_input(&g_menu, steps, press, lpress, &g_pid, &g_sim_mode, &jog);
         if (g_menu.save_requested) {
             g_menu.save_requested = false;
             save_current_config();
         }
-        if (g_menu.servo_requested) {
-            g_menu.servo_requested = false;
-            servo360_set_target(&g_servo, (int16_t)servo_target);
+        if (jog != 0) {
+            servo_jog_add(&g_servo, jog);  /* cada passo do encoder = um passo do servo */
         }
         g_send_now = true;
     }
 }
 
-/* Fim de curso da tampa. No modo SIM não há chave real: a tampa conta como aberta
- * quando a estimativa do servo é maior que zero ou quando a porta simulada está aberta. */
-static bool lid_is_open(void) {
-    if (g_sim_mode) {
-        return g_sim_door || (g_servo.pos_ms > 0U);
-    }
-    return door_is_open();
-}
-
-/* Tarefa 20 ms (1 quadro de 50 Hz): controle manual da tampa pelo servo 360 deg.
- * Só o alvo manual (dashboard ou encoder) move a tampa. */
+/* Tarefa 20 ms (1 quadro de 50 Hz): passos manuais do servo 360 deg (setas do dashboard
+ * ou encoder). Quando o último passo da fila termina, manda telemetria na hora para o
+ * dashboard mostrar o ângulo novo sem esperar o próximo quadro de 2 Hz. */
 static void task_servo(void) {
-    bool lid_switch = g_sim_mode ? (g_servo.pos_ms > 0U) : door_is_open();
-    uint16_t servo_us = servo360_step(&g_servo, lid_switch, SERVO_PERIOD_MS);
-    actuators_set_servo_us(servo_us, g_servo.opening_pct);
+    bool busy = (servo_jog_pending(&g_servo) != 0);
+    actuators_set_servo_us(servo_jog_update(&g_servo, SERVO_PERIOD_MS));
+    if (busy && servo_jog_pending(&g_servo) == 0) {
+        g_send_now = true;
+    }
 }
 
 /* Tarefa 100 ms (10 Hz): leitura de temperatura, PID e acionamento dos atuadores */
 static void task_control(void) {
-    g_door_open = lid_is_open();
+    g_door_open = g_sim_mode ? g_sim_door : door_is_open();
 
     if (g_sim_mode) {
         g_temp_c = plant_sim_step(&g_sim,
@@ -142,8 +136,8 @@ static void task_lcd(void) {
     menu_telemetry_t tel;
     tel.temp_c     = g_temp_c;
     tel.cooler_pct = actuators_get_cooler_pct();
-    tel.servo_pct  = actuators_get_servo_pct();
-    tel.servo_target_pct = g_servo.target_pct;
+    tel.servo_deg     = g_servo.angle_deg;
+    tel.servo_pending = servo_jog_pending(&g_servo);
     tel.door_open  = g_door_open;
     tel.sim_mode   = g_sim_mode;
     tel.fault      = (uint8_t)g_safety.fault;
@@ -249,14 +243,15 @@ static void process_uart_commands(void) {
                 g_send_now = true;
                 break;
 
-            case PROTO_CMD_SET_SERVO: {
-                /* Controle manual da tampa (dashboard).
+            case PROTO_CMD_SERVO_STEP: {
+                /* Passos manuais do servo (setas do dashboard): o sinal é o sentido.
                  * Satura antes de converter: valores enormes no terminal não estouram o int16. */
-                float pct = cmd.val1;
-                if (!(pct >= 0.0f)) pct = 0.0f;   /* também cobre NaN */
-                if (pct > 100.0f) pct = 100.0f;
-                servo360_set_target(&g_servo, (int16_t)(pct + 0.5f));
-                proto_format_ack(tx_resp, (uint8_t)sizeof(tx_resp), "SERVO");
+                float n = cmd.val1;
+                if (!(n == n)) n = 0.0f;  /* NaN */
+                if (n > (float)SERVO_JOG_MAX_PENDING) n = (float)SERVO_JOG_MAX_PENDING;
+                if (n < -(float)SERVO_JOG_MAX_PENDING) n = -(float)SERVO_JOG_MAX_PENDING;
+                servo_jog_add(&g_servo, (int16_t)(n < 0.0f ? n - 0.5f : n + 0.5f));
+                proto_format_ack(tx_resp, (uint8_t)sizeof(tx_resp), "SERVO_STEP");
                 uart_puts(tx_resp);
                 g_send_now = true;
                 break;
@@ -317,7 +312,7 @@ int main(void) {
 
     plant_sim_init(&g_sim, 25.0f);
     safety_init(&g_safety);
-    servo360_init(&g_servo);
+    servo_jog_init(&g_servo);
     fan_monitor_init(&g_fan);
     menu_init(&g_menu);
 

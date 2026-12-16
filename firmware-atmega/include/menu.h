@@ -13,7 +13,7 @@ typedef enum {
     MENU_SCREEN_EDIT_KI,
     MENU_SCREEN_EDIT_KD,
     MENU_SCREEN_EDIT_SIM,
-    MENU_SCREEN_EDIT_SERVO,  /* controle manual da tampa: 1 passo anti-horário do STATUS */
+    MENU_SCREEN_EDIT_SERVO,  /* passos manuais do servo: 1 passo anti-horário do STATUS */
     MENU_SCREEN_COUNT
 } menu_screen_t;
 
@@ -22,14 +22,13 @@ typedef struct {
     bool          editing;
     bool          dirty;
     bool          save_requested;
-    bool          servo_requested; /* alvo manual da tampa mudou: aplicar com servo360_set_target() */
 } menu_state_t;
 
 typedef struct {
     float    temp_c;
     uint8_t  cooler_pct;
-    uint8_t  servo_pct;         /* abertura estimada da tampa */
-    uint8_t  servo_target_pct;  /* alvo do controle manual */
+    uint16_t servo_deg;      /* ângulo estimado do servo (soma dos passos) */
+    int8_t   servo_pending;  /* passos ainda não concluídos (com sinal) */
     bool     door_open;
     bool     sim_mode;
     uint8_t  fault;     /* safety_fault_t (0 = OK) */
@@ -44,7 +43,7 @@ void menu_handle_input(menu_state_t *m,
                        bool long_press,
                        pid_ctrl_t *pid,
                        bool *sim_mode,
-                       uint8_t *servo_target_pct);
+                       int16_t *servo_jog_steps); /* soma os passos pedidos ao servo */
 void menu_format_lines(const menu_state_t *m,
                        const pid_ctrl_t *pid,
                        const menu_telemetry_t *tel,

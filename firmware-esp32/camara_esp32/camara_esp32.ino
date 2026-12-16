@@ -164,9 +164,10 @@ static void handleAtmegaFrame(String line) {
         return;
     }
 
-    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,warn,rpm,servo,servo_sp (18 campos)
+    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,warn,rpm,servo_deg,servo_pend (18 campos)
      * temp = LM35 (A0), warn = bit 0x08 cooler parado, rpm = tacômetro,
-     * servo = abertura estimada da tampa %, servo_sp = alvo do controle manual % */
+     * servo_deg = ângulo estimado do servo (soma dos passos, 0..359),
+     * servo_pend = passos ainda não concluídos (com sinal) */
     String f[19];
     int n = 0;
     splitCsv(line, f, 19, n);
@@ -194,8 +195,8 @@ static void handleAtmegaFrame(String line) {
     doc["fault"]    = f[13].toInt(); /* 0 OK, 1 falha LM35, 2 sobretemperatura */
     doc["warn"]     = f[14].toInt(); /* 0x08 cooler parado */
     doc["rpm"]      = f[15].toInt();
-    doc["servo"]    = f[16].toInt();
-    doc["servo_sp"] = f[17].toInt();
+    doc["servo_deg"]  = f[16].toInt();
+    doc["servo_pend"] = f[17].toInt();
     doc["rssi"]     = (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0;
     doc["uptime_s"] = millis() / 1000UL;
 
@@ -264,12 +265,12 @@ static void onMqttMessage(char *topic, byte *payload, unsigned int length) {
         int v = doc["door"].as<int>() ? 1 : 0;
         sendToAtmega(String("SET,DOOR,") + String(v));
     }
-    if (doc["servo"].is<int>() || doc["servo"].is<float>()) {
-        /* Controle manual da tampa: alvo 0..100% */
-        int v = (int)lroundf(doc["servo"].as<float>());
-        if (v < 0) v = 0;
-        if (v > 100) v = 100;
-        sendToAtmega(String("SET,SERVO,") + String(v));
+    if (doc["servo_step"].is<int>() || doc["servo_step"].is<float>()) {
+        /* Passos manuais do servo (setas do dashboard): o sinal é o sentido */
+        int v = (int)lroundf(doc["servo_step"].as<float>());
+        if (v < -36) v = -36;
+        if (v > 36) v = 36;
+        if (v != 0) sendToAtmega(String("SET,SERVO_STEP,") + String(v));
     }
     if (doc["reset_i"].as<bool>()) {
         sendToAtmega("RESET_I");

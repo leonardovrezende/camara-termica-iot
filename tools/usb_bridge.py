@@ -73,14 +73,14 @@ def atmega_to_esp(
                     if verbose or (now - last_print) >= 2.0:
                         last_print = now
                         f = line.split("*")[0].split(",")
-                        # T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,warn,rpm,servo,servo_sp
+                        # T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,warn,rpm,servo_deg,servo_pend
                         if len(f) >= 18:
                             warn = int(f[14]) if f[14].isdigit() else 0
                             avisos = ["COOLER_PARADO"] if warn & 8 else []
                             print(
                                 f"[AVR->ESP] T={f[1]}C SP={f[2]}C E={f[3]} "
                                 f"P={f[4]} I={f[5]} D={f[6]} "
-                                f"Cooler={f[7]}% ({f[15]} rpm) Tampa={f[16]}% (alvo {f[17]}%) Door={f[8]} "
+                                f"Cooler={f[7]}% ({f[15]} rpm) Servo~{f[16]}deg (fila {f[17]}) Door={f[8]} "
                                 f"(Kp={f[9]} Ki={f[10]} Kd={f[11]} Sim={f[12]})"
                                 + (f" FAULT={f[13]}" if f[13] != "0" else "")
                                 + (" AVISO=" + ",".join(avisos) if avisos else ""),

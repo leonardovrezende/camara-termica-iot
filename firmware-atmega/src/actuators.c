@@ -10,7 +10,6 @@
 #define SERVO_MAX_CHUNK     250U
 
 static uint8_t  g_cooler_pct = 0U;
-static uint8_t  g_servo_pct  = 0U;
 static volatile uint16_t g_tach_pulses     = 0U;
 static volatile uint8_t  g_tach_holdoff_ms = 0U;
 static volatile uint16_t g_servo_pulse_ticks = (SERVO_STOP_US / SERVO_TICK_US);
@@ -56,7 +55,7 @@ void actuators_init(void) {
     /* PB3 (D11) = PWM 50 Hz do servo MG996R 360 deg gerado pelo Timer2 em CTC (4 us/tick). */
     DDRB  |= (1U << PB3);
     PORTB &= (uint8_t)~(1U << PB3);
-    actuators_set_servo_us(SERVO_STOP_US, 0U);
+    actuators_set_servo_us(SERVO_STOP_US);
 
     g_servo_high = 0U;
     g_servo_rem  = 0U;
@@ -91,12 +90,10 @@ void actuators_set_cooler_pct(float pct) {
 
 uint8_t actuators_get_cooler_pct(void) { return g_cooler_pct; }
 
-void actuators_set_servo_us(uint16_t pulse_us, uint8_t opening_pct) {
+void actuators_set_servo_us(uint16_t pulse_us) {
     if (pulse_us < 1000U) pulse_us = 1000U;
     if (pulse_us > 2000U) pulse_us = 2000U;
-    if (opening_pct > 100U) opening_pct = 100U;
 
-    g_servo_pct = opening_pct;
     uint16_t ticks = pulse_us / SERVO_TICK_US;
 
     uint8_t sreg = SREG;
@@ -104,8 +101,6 @@ void actuators_set_servo_us(uint16_t pulse_us, uint8_t opening_pct) {
     g_servo_pulse_ticks = ticks;
     SREG = sreg;
 }
-
-uint8_t actuators_get_servo_pct(void) { return g_servo_pct; }
 
 void actuators_poll_tach_1ms(void) {
     if (g_tach_holdoff_ms > 0U) {

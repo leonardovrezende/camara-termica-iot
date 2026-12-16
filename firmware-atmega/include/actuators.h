@@ -12,8 +12,7 @@
 void     actuators_init(void);
 void     actuators_set_cooler_pct(float pct);
 uint8_t  actuators_get_cooler_pct(void);
-void     actuators_set_servo_us(uint16_t pulse_us, uint8_t opening_pct);
-uint8_t  actuators_get_servo_pct(void);
+void     actuators_set_servo_us(uint16_t pulse_us);
 /* Amostra D9 no tick de 1 ms (rejeita ruído 25 kHz do PWM) e devolve pulsos. */
 void     actuators_poll_tach_1ms(void);
 uint16_t actuators_take_tach_pulses(void);

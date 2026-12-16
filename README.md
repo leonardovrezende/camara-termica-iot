@@ -3,7 +3,7 @@
 Disciplina: Sistemas Embarcados I (ELE15942), 2026/2  
 Equipe: Leonardo Rezende e Leonardo Roxo  
 
-Controlador PID em C11 bare metal no ATmega328P para controle térmico de uma câmara com lâmpada halógena de 60 W. O sistema atua sobre um cooler 12 V de 4 fios (PWM de 25 kHz) e um servomotor TowerPro MG996R na tampa superior (PWM de 50 Hz, controle manual pelo dashboard ou pelo encoder), conta com interface local (LCD 16x2 I2C e encoder rotativo) e envia telemetria em tempo real via ESP32 e MQTT para um dashboard web.
+Controlador PID em C11 bare metal no ATmega328P para controle térmico de uma câmara com lâmpada halógena de 60 W. O sistema atua sobre um cooler 12 V de 4 fios (PWM de 25 kHz) e um servomotor TowerPro MG996R na tampa superior (PWM de 50 Hz, movido em passos manuais de ~10° pelas setas do teclado no dashboard ou pelo encoder), conta com interface local (LCD 16x2 I2C e encoder rotativo) e envia telemetria em tempo real via ESP32 e MQTT para um dashboard web.
 
 ## 1. Arquitetura do sistema
 
@@ -26,7 +26,7 @@ Controlador PID em C11 bare metal no ATmega328P para controle térmico de uma c�
 |---|---|---|---|
 | Timer0 | CTC (`OCR0A = 249`, prescaler 64) | 1000 Hz (1 ms) | Tick do escalonador e holdoff de 2 ms do tacômetro (`D9`) |
 | Timer1 | Phase-Correct PWM modo 11 (`OCR1A = 320`, prescaler 1) | 25 kHz | `OC1B` (`D10`): sinal PWM do cooler 4 fios |
-| Timer2 | CTC (`4 us/tick`, prescaler 64) | 50 Hz (20 ms) | `PB3` (`D11`): pulso de 1500 us (parado), 1360 us (abre) e 1640 us (fecha) do servo MG996R 360° |
+| Timer2 | CTC (`4 us/tick`, prescaler 64) | 50 Hz (20 ms) | `PB3` (`D11`): pulso de 1500 us (parado), 1360 us (sentido positivo) e 1640 us (sentido negativo) do servo MG996R 360° |
 
 ## 2. Mapa de pinos (12 de 20 pinos do Uno)
 
@@ -69,13 +69,13 @@ Pinos livres: `D5`, `D6`, `D7`, `D8`, `D12`, `D13`, `A2` e `A3`.
 5. Lâmpada halógena isolada: no laboratório, os 4 canais de 0 a 30 V em série (Keithley 2 e 3) alimentam a lâmpada sem compartilhar GND com as placas.
 6. Proteção térmica no firmware: com falha do LM35 (abaixo de 5 °C ou acima de 105 °C por 300 ms) ou sobretemperatura (75 °C ou mais), o ATmega força o cooler a 100%. A tampa não entra na proteção: continua só no controle manual.
 
-### Controle manual da tampa (servo MG996R 360°)
+### Servo da tampa em passos manuais (MG996R 360°)
 
-A tampa só se move por comando manual: não há automação ligada ao cooler nem à proteção térmica.
+O servo só se move por comando manual, um passo de ~10° por vez: não há automação ligada ao cooler nem à proteção térmica.
 
-- **Dashboard:** painel "Tampa (servo) · controle manual", com controle deslizante de 0 a 100% (passo de 10%) e os botões `Fechar`, `Mover para X %` e `Abrir 100 %`. Publica `{"servo": <0..100>}` no tópico `.../cmd`.
-- **Encoder:** tela `TAMPA (SERVO)`, a um passo anti-horário da tela inicial. Clique para editar; cada passo vale 10%, aplicado na hora. A linha de baixo mostra `Alvo 50% (30%)`, com o alvo e a abertura estimada.
-- **Como a posição é estimada:** o MG996R 360° não informa a posição. A abertura é estimada pelo tempo de giro: `1360 us` por `SERVO_OPEN_TRAVEL_MS = 600 ms` equivalem a 100%. O fechamento (`1640 us`) vai até o fim de curso (`door = 0`), que recalibra o zero, ou para no timeout de `1200 ms`. Pedir para fechar com a estimativa já em 0% e a tampa aberta (por exemplo, depois de um reset) gira de novo até o fim de curso.
+- **Dashboard:** setas `←` e `→` do teclado (ou os botões `◀ −10°` e `+10° ▶`). Cada toque publica na hora `{"servo_step": -1}` ou `{"servo_step": 1}` no tópico `.../cmd`, sem botão de confirmar. Segurar a tecla não repete o passo, e as setas são ignoradas enquanto se digita num campo. O mostrador circular e o card do topo mostram o ângulo estimado.
+- **Encoder:** tela `SERVO (TAMPA)`, a um passo anti-horário da tela inicial. Clique para entrar no modo de passos (`>GIRE: 10°/PASSO`): cada passo do encoder vira um passo do servo no mesmo sentido (horário = positivo). A linha de baixo mostra `Ang~120° (est.)`, ou `Ang~120° gira+3` com passos na fila. Novo clique sai do modo.
+- **Como o passo funciona:** o MG996R 360° não informa a posição; o pulso escolhe só sentido e velocidade. Cada passo é um giro de `SERVO_STEP_MS = 60 ms` (3 quadros de 50 Hz) a `1360 us` (positivo) ou `1640 us` (negativo), seguido de `40 ms` parado, para que todo passo parta do repouso. Passos opostos na fila se cancelam, e a fila vai até 36 passos (uma volta) em cada sentido. O ângulo mostrado é só a soma dos passos (`0..359°`, começa em 0 no boot). **Calibração:** os 60 ms são estimativa; na caixa, dê 36 passos e confira se o servo deu uma volta, ajustando `SERVO_STEP_MS` (múltiplo de 20 ms) em `include/config.h`.
 
 ## 4. Esquemático oficial e guias de montagem
 
@@ -133,13 +133,13 @@ Frames ASCII terminados em `\n` com checksum XOR (`*XX`) obrigatório na saída 
 Telemetria (ATmega -> ESP32, 2 Hz, 18 campos):
 
 ```text
-T,<temp>,<sp>,<err>,<P>,<I>,<D>,<cooler%>,<door>,<kp>,<ki>,<kd>,<sim>,<fault>,<warn>,<rpm>,<servo%>,<servo_sp%>*CS
+T,<temp>,<sp>,<err>,<P>,<I>,<D>,<cooler%>,<door>,<kp>,<ki>,<kd>,<sim>,<fault>,<warn>,<rpm>,<servo_deg>,<servo_pend>*CS
 ```
 
 - `temp`: leitura do LM35 em `A0` (`-99.00` em caso de falha de sensor).
 - `cooler%`: comando PWM do cooler (0 a 100%).
-- `servo%`: abertura estimada da tampa pelo tempo de giro do servo 360° (0 a 100%).
-- `servo_sp%`: alvo do controle manual (0 a 100%).
+- `servo_deg`: ângulo estimado do servo, soma dos passos executados (0 a 359°).
+- `servo_pend`: passos ainda não concluídos, com sinal (`-3` = três passos no sentido negativo).
 - `door`: `1` quando a tampa está aberta (`A1 = LOW`), `0` fechada.
 - `fault`: `0` normal, `1` falha do LM35, `2` sobretemperatura (>= 75 °C, libera em <= 70 °C).
 - `warn`: bit `8` indica cooler parado (comandado >= 30% e < 300 rpm por 3 s).
@@ -151,5 +151,5 @@ Comandos (ESP32 -> ATmega):
 - `SET,PID,<kp>,<ki>,<kd>,<sp>*CS`
 - `SET,KP,<v>*CS`, `SET,KI,<v>*CS`, `SET,KD,<v>*CS`, `SET,SP,<v>*CS`
 - `SET,SIM,<0|1>*CS`, `SET,DOOR,<0|1>*CS` (porta simulada no modo SIM)
-- `SET,SERVO,<0..100>*CS`: alvo manual da tampa (responde `ACK,SERVO`).
+- `SET,SERVO_STEP,<n>*CS`: `n` passos manuais do servo (o sinal é o sentido; responde `ACK,SERVO_STEP`).
 - `RESET_I*CS`, `SAVE*CS`, `PING*CS`

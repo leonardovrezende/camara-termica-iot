@@ -28,7 +28,7 @@
  *     PB2 (D10) / OC1B : fio azul (PWM) do cooler 12 V 4 fios, via 200R em série
  *     PB1 (D9)         : tacômetro (coletor aberto, 2 pulsos/volta), via 1k em série,
  *                        com pull-up interno e filtro de 2 ms no Timer0
- *   Timer2    : CTC 4 us/tick -> PWM 50 Hz (20 ms) para o servo da tampa (controle manual)
+ *   Timer2    : CTC 4 us/tick -> PWM 50 Hz (20 ms) para o servo da tampa (passos manuais)
  *     PB3 (D11)        : fio laranja (PWM) do servo TowerPro MG996R, via 330R em série
  *                        (alimentação direta de 6,0 V / 2,5 A da fonte)
  *
@@ -87,17 +87,18 @@
 #define COOLER_PWM_TOP      320U   /* 16 MHz / (2 x 320) = 25 kHz */
 
 /* Servo da tampa (TowerPro MG996R 360 deg rotação contínua em PB3/D11, Timer2 50 Hz).
- * Só o controle manual (dashboard ou encoder) move a tampa; a segurança térmica age só no cooler.
- * 1500 us = parado; a abertura é estimada pelo tempo de giro (SERVO_OPEN_TRAVEL_MS = 100%)
- * e o fechamento termina no fim de curso (door = 0) ou por timeout, para nunca
- * travar na madeira. */
-#define SERVO_PERIOD_MS         20U    /* tarefa do servo: 1 quadro de 50 Hz */
-#define SERVO_MANUAL_STEP_PCT   10U    /* passo do encoder na tela TAMPA */
-#define SERVO_STOP_US           1500U  /* ponto morto (parado) do MG996R 360 deg */
-#define SERVO_OPEN_US           1360U  /* gira devagar para abrir */
-#define SERVO_CLOSE_US          1640U  /* gira devagar para fechar */
-#define SERVO_OPEN_TRAVEL_MS    600U   /* tempo de 0 a 100% de abertura (calibrável na caixa) */
-#define SERVO_CLOSE_TIMEOUT_MS  1200U  /* limite máximo fechando se fim de curso não atuar */
+ * Sem realimentação de posição: cada passo manual (seta do dashboard ou giro do encoder na
+ * tela SERVO) é um giro de SERVO_STEP_MS no sentido pedido e uma pausa parado. O ângulo do
+ * passo depende da velocidade real do servo: calibrar na caixa (36 passos = 1 volta) e
+ * ajustar SERVO_STEP_MS (múltiplo de 20 ms) ou os pulsos. A segurança térmica age só no cooler. */
+#define SERVO_PERIOD_MS        20U    /* tarefa do servo: 1 quadro de 50 Hz */
+#define SERVO_STOP_US          1500U  /* ponto morto (parado) do MG996R 360 deg */
+#define SERVO_POS_US           1360U  /* sentido positivo (seta direita, encoder horário) */
+#define SERVO_NEG_US           1640U  /* sentido negativo (seta esquerda, encoder anti-horário) */
+#define SERVO_STEP_DEG         10U    /* ângulo nominal de um passo */
+#define SERVO_STEP_MS          60U    /* giro por passo (3 quadros; estimativa inicial) */
+#define SERVO_STEP_GAP_MS      40U    /* pausa parado entre passos seguidos */
+#define SERVO_JOG_MAX_PENDING  36     /* passos acumulados no máximo (1 volta) */
 
 /* Monitor do tacômetro (avaliado a cada 1 s) */
 #define FAN_PERIOD_MS          1000U

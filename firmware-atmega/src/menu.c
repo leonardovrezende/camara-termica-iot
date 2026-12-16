@@ -67,7 +67,6 @@ void menu_init(menu_state_t *m) {
     m->editing        = false;
     m->dirty          = true;
     m->save_requested = false;
-    m->servo_requested = false;
 }
 
 static bool screen_is_editable(menu_screen_t s) {
@@ -80,7 +79,7 @@ void menu_handle_input(menu_state_t *m,
                        bool long_press,
                        pid_ctrl_t *pid,
                        bool *sim_mode,
-                       uint8_t *servo_target_pct) {
+                       int16_t *servo_jog_steps) {
     if (long_press) {
         m->editing        = false;
         m->save_requested = true;
@@ -129,14 +128,10 @@ void menu_handle_input(menu_state_t *m,
                 *sim_mode = !(*sim_mode);
             }
             break;
-        case MENU_SCREEN_EDIT_SERVO: {
-            int16_t next = (int16_t)*servo_target_pct + (int16_t)enc_steps * (int16_t)SERVO_MANUAL_STEP_PCT;
-            if (next < 0) next = 0;
-            if (next > 100) next = 100;
-            *servo_target_pct  = (uint8_t)next;
-            m->servo_requested = true;  /* inclusive girar para fechar já em 0%: recalibra no fim de curso */
+        case MENU_SCREEN_EDIT_SERVO:
+            /* Cada passo do encoder vira um passo do servo, no mesmo sentido */
+            *servo_jog_steps = (int16_t)(*servo_jog_steps + enc_steps);
             break;
-        }
         default:
             break;
     }
@@ -226,13 +221,25 @@ void menu_format_lines(const menu_state_t *m,
             break;
 
         case MENU_SCREEN_EDIT_SERVO:
-            put_str(line0, 0, m->editing ? ">EDIT TAMPA     " : " TAMPA (SERVO)  ");
-            /* L1: "Alvo 50% (30%)" = alvo manual (abertura estimada) */
-            p1 = put_str(line1, p1, "Alvo ");
-            p1 = put_int(line1, p1, tel->servo_target_pct);
-            p1 = put_str(line1, p1, "% (");
-            p1 = put_int(line1, p1, tel->servo_pct);
-            p1 = put_str(line1, p1, "%)");
+            /* 0xDF = símbolo de grau na ROM A00 do HD44780 */
+            if (m->editing) {
+                p0 = put_str(line0, p0, ">GIRE: ");
+                p0 = put_int(line0, p0, SERVO_STEP_DEG);
+                put_str(line0, p0, "\xDF/PASSO");
+            } else {
+                put_str(line0, 0, " SERVO (TAMPA)  ");
+            }
+            /* L1: "Ang~120° (est.)" ou "Ang~120° gira-3" com passos na fila */
+            p1 = put_str(line1, p1, "Ang~");
+            p1 = put_int(line1, p1, tel->servo_deg);
+            p1 = put_str(line1, p1, "\xDF");
+            if (tel->servo_pending != 0) {
+                p1 = put_str(line1, p1, " gira");
+                if (tel->servo_pending > 0) p1 = put_str(line1, p1, "+");
+                p1 = put_int(line1, p1, tel->servo_pending);
+            } else {
+                p1 = put_str(line1, p1, " (est.)");
+            }
             break;
 
         default:
