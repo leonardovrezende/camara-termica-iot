@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 /* Atuadores da câmara:
- * - Cooler 12 V de 4 fios (Delta 80 mm ou Foxconn 92 mm): PWM 25 kHz em Timer1/OC1B (D10)
+ * - Cooler 12 V de 4 fios (Delta QUR0812SH, 80 mm): PWM 25 kHz em Timer1/OC1B (D10)
  *   e tacômetro em PCINT1 (D9).
  * - Servo da tampa (TowerPro MG996R 360 deg): PWM 50 Hz em Timer2/PB3 (D11), alimentado
  *   em canal exclusivo de 6,0 V (Keithley 1 CH2).

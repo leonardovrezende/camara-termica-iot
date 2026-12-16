@@ -1,6 +1,0 @@
-# Wokwi para VS Code: roda o voltímetro de bancada (programa separado do firmware principal).
-#   make -C firmware-atmega diag-volt
-[wokwi]
-version = 1
-firmware = "../../../../firmware-atmega/build/voltimetro.hex"
-elf = "../../../../firmware-atmega/build/voltimetro.elf"

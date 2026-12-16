@@ -10,8 +10,7 @@ Controlador PID em C bare metal no ATmega328P integrado a um ESP32 (MQTT) e dash
 - `docs/index.html`: dashboard web estático (MQTT over WSS + Chart.js, publicado via GitHub Pages sem build step).
 - `docs/relatorio-tecnico.md`: relatório técnico do Projeto C.
 - `hardware/kicad/`: esquemático elétrico oficial em KiCad 10 (`camara-termica.kicad_pro`, `camara-termica.kicad_sch`, `Camara.kicad_sym`, `sym-lib-table`, gerador `gen_schematic.py`, exports `esquematico.svg`, `esquematico.pdf` e `bom.csv`, validado com `kicad-cli sch erc` = 0 erros / 0 avisos).
-- `hardware/montagem/`: 3 guias físicos limpos em **uma única protoboard de 840 pontos** (`montagem.py` → `pet-delta.svg`, `pet-foxconn.svg`, `lab-completo.svg`, mapa minimalista 12/20 pinos e 6 resistores: 1× LM35 em A0, LCD I2C em A4/A5, encoder em D2–D4, cooler em D9/D10, servo MG996R em D11, fim de curso em A1, potência 12 V/6 V direta da fonte e trilho superior livre).
-- `hardware/wokwi/`: histórico das etapas 01 e 02 anteriores.
+- `hardware/montagem/`: 2 guias físicos limpos em **uma única protoboard de 840 pontos** (`montagem.py` → `pet-delta.svg`, `lab-completo.svg`, mapa minimalista 12/20 pinos e 6 resistores: 1× LM35 em A0, LCD I2C em A4/A5, encoder em D2–D4, cooler Delta 80 mm em D9/D10, servo MG996R em D11, fim de curso em A1, potência 12 V/6 V direta da fonte e trilho superior livre).
 - `tools/usb_bridge.py`: ponte USB de bancada (`/dev/ttyACM0` <-> `/dev/ttyUSB0`) + servidor HTTP local em `:8080`.
 
 ## Comandos

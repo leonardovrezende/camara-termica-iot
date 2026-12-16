@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Gera 3 guias limpos e essenciais de montagem física em 1 protoboard de 840 pontos:
+"""Gera 2 guias limpos e essenciais de montagem física em 1 protoboard de 840 pontos:
 
     python3 hardware/montagem/montagem.py
 
 Saídas:
   - pet-delta.svg    : PET (fonte PET) + Cooler Delta 80 mm + Servo MG996R
-  - pet-foxconn.svg  : PET (fonte PET) + Cooler Foxconn 92 mm + Servo MG996R
   - lab-completo.svg : Lab (3x Keithley + Lâmpada isolada) + Delta 80 mm + Servo MG996R
 """
 
@@ -46,9 +45,8 @@ def rb(c, s):
     return (col_x(c), RAIL_BOT[s])
 
 
-def render(mode: str, cooler: str, filename: str) -> None:
+def render(mode: str, filename: str) -> None:
     is_lab = (mode == "lab")
-    is_delta = (cooler == "delta")
     out = []
 
     def add(s: str) -> None:
@@ -83,7 +81,7 @@ def render(mode: str, cooler: str, filename: str) -> None:
         for i, c in enumerate(bands):
             add(f'<rect x="{x - 5}" y="{my - body / 2 + 3.5 + i * step}" width="10" height="3.2" fill="{c}"/>')
 
-    cooler_title = "Cooler Delta 80 mm" if is_delta else "Cooler Foxconn 92 mm"
+    cooler_title = "Cooler Delta 80 mm"
     env_title = "Laboratório (3× Keithley)" if is_lab else "Bancada PET"
 
     add(f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" '
@@ -169,31 +167,18 @@ def render(mode: str, cooler: str, filename: str) -> None:
     for a_ in (0, 51, 103, 154, 206, 257, 309):
         add(f'<ellipse cx="{FX}" cy="{FY - 16}" rx="5.5" ry="13.5" fill="#6b7280" transform="rotate({a_} {FX} {FY})"/>')
     add(f'<circle cx="{FX}" cy="{FY}" r="9" fill="#374151"/>')
-    if is_delta:
-        text(138, 405, "Delta QUR0812SH (80 mm)", 10.6, "start", "bold", "#5b21b6")
-        cooler_lines = [
-            ("1 amarelo", "tac. → 1 kΩ → D9", YELLOW),
-            ("2 vermelho", "+12 V direto", RED),
-            ("3 preto", "GND direto", BLACK),
-            ("4 azul", "PWM → 2×100 Ω → D10", BLUE),
-            ("5 vazio", "—", "#94a3b8"),
-        ]
-        for i, (pin_t, dst_t, col_t) in enumerate(cooler_lines):
-            text(138, 428 + i * 20, f"{pin_t}:", 8.7, "start", "bold", col_t)
-            text(198, 428 + i * 20, dst_t, 8.7, "start", color="#334155")
-        tach_color = YELLOW
-    else:
-        text(138, 405, "Foxconn PVA092G12H (92 mm)", 10.2, "start", "bold", "#5b21b6")
-        cooler_lines = [
-            ("1 preto", "GND direto", BLACK),
-            ("2 amarelo", "+12 V direto", AMBER),
-            ("3 verde", "tac. → 1 kΩ → D9", GREEN),
-            ("4 azul", "PWM → 2×100 Ω → D10", BLUE),
-        ]
-        for i, (pin_t, dst_t, col_t) in enumerate(cooler_lines):
-            text(138, 434 + i * 22, f"{pin_t}:", 8.8, "start", "bold", col_t)
-            text(198, 434 + i * 22, dst_t, 8.8, "start", color="#334155")
-        tach_color = GREEN
+    text(138, 405, "Delta QUR0812SH (80 mm)", 10.6, "start", "bold", "#5b21b6")
+    cooler_lines = [
+        ("1 amarelo", "tac. → 1 kΩ → D9", YELLOW),
+        ("2 vermelho", "+12 V direto", RED),
+        ("3 preto", "GND direto", BLACK),
+        ("4 azul", "PWM → 2×100 Ω → D10", BLUE),
+        ("5 vazio", "—", "#94a3b8"),
+    ]
+    for i, (pin_t, dst_t, col_t) in enumerate(cooler_lines):
+        text(138, 428 + i * 20, f"{pin_t}:", 8.7, "start", "bold", col_t)
+        text(198, 428 + i * 20, dst_t, 8.7, "start", color="#334155")
+    tach_color = YELLOW
 
     wire([(P_FAN_P, 168), (P_FAN_P, 220), (336, 220), (336, 368), (198, 368), (198, 380)], PURPLE, 2.6)
     wire([(P_FAN_G, 210), (344, 210), (344, 374), (142, 374), (142, 380)], BLACK, 2.4)
@@ -425,6 +410,5 @@ def render(mode: str, cooler: str, filename: str) -> None:
 
 
 if __name__ == "__main__":
-    render("pet", "delta", "pet-delta.svg")
-    render("pet", "foxconn", "pet-foxconn.svg")
-    render("lab", "delta", "lab-completo.svg")
+    render("pet", "pet-delta.svg")
+    render("lab", "lab-completo.svg")

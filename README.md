@@ -82,8 +82,7 @@ O servo só se move por comando manual, um passo de ~10° por vez: não há auto
 ## 4. Esquemático oficial e guias de montagem
 
 - Esquemático elétrico oficial (KiCad 10, `kicad-cli sch erc` com 0 erros e 0 avisos): [`hardware/kicad/esquematico.svg`](hardware/kicad/esquematico.svg), [`hardware/kicad/esquematico.pdf`](hardware/kicad/esquematico.pdf), lista de materiais [`hardware/kicad/bom.csv`](hardware/kicad/bom.csv) e projeto editável [`hardware/kicad/camara-termica.kicad_pro`](hardware/kicad/camara-termica.kicad_pro).
-- Guias físicos para uma única protoboard de 840 pontos e 6 resistores: [`hardware/montagem/README.md`](hardware/montagem/README.md) com três desenhos específicos ([`pet-delta.svg`](hardware/montagem/pet-delta.svg), [`pet-foxconn.svg`](hardware/montagem/pet-foxconn.svg) e [`lab-completo.svg`](hardware/montagem/lab-completo.svg)).
-- Histórico de etapas iniciais (Wokwi): [`01-medicao-temperatura`](hardware/wokwi/01-medicao-temperatura/README.md) e [`02-redundancia-cooler`](hardware/wokwi/02-redundancia-cooler/README.md).
+- Guias físicos para uma única protoboard de 840 pontos e 6 resistores: [`hardware/montagem/README.md`](hardware/montagem/README.md) com dois desenhos específicos ([`pet-delta.svg`](hardware/montagem/pet-delta.svg) e [`lab-completo.svg`](hardware/montagem/lab-completo.svg)).
 
 ## 5. Como compilar, testar e gravar
 

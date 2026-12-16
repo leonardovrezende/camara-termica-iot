@@ -128,7 +128,7 @@ Todo o código-fonte, os testes unitários e os arquivos de hardware estão vers
 
 ## 5. Montagem física
 
-A montagem usa uma única protoboard de 840 pontos e segue os guias de `hardware/montagem/`, gerados por `montagem.py`: `pet-delta.svg` e `pet-foxconn.svg` para a bancada do PET (com o cooler Delta 80 mm ou Foxconn 92 mm) e `lab-completo.svg` para a maquete completa no laboratório, com as fontes Keithley e a lâmpada. O esquemático elétrico oficial e a lista de materiais estão em `hardware/kicad/`.
+A montagem usa uma única protoboard de 840 pontos e segue os guias de `hardware/montagem/`, gerados por `montagem.py`: `pet-delta.svg` para a bancada do PET e `lab-completo.svg` para a maquete completa no laboratório, com as fontes Keithley e a lâmpada. O esquemático elétrico oficial e a lista de materiais estão em `hardware/kicad/`.
 
 ### Alimentação e terra
 
@@ -149,14 +149,15 @@ A montagem usa uma única protoboard de 840 pontos e segue os guias de `hardware
 | Servo MG996R → `D11` | Fio laranja por 330 Ω; vermelho e marrom direto na fonte de 6 V |
 | UART Uno ↔ ESP32 | `D1` → divisor 1 kΩ / 2,2 kΩ → `P16` (RX2); `P17` (TX2) → `D0` direto; GND comum |
 
-Os dois coolers diferem só na ordem dos fios:
+Pinagem do cooler Delta QUR0812SH (conector Dell de 5 pinos):
 
-| Destino | Delta 80 mm (Dell, 5 pinos) | Foxconn 92 mm (Intel, 4 pinos) |
+| Pino | Cor | Destino |
 |---|---|---|
-| GND da fonte de 12 V | Pino 3 (preto) | Pino 1 (preto) |
-| +12 V da fonte | Pino 2 (vermelho) | Pino 2 (amarelo) |
-| 1 kΩ → `D9` (tacômetro) | Pino 1 (amarelo) | Pino 3 (verde) |
-| 2×100 Ω → `D10` (PWM) | Pino 4 (azul) | Pino 4 (azul) |
+| Pino 1 | Amarelo | 1 kΩ → `D9` (tacômetro) |
+| Pino 2 | Vermelho | +12 V da fonte |
+| Pino 3 | Preto | GND da fonte de 12 V |
+| Pino 4 | Azul | 2×100 Ω → `D10` (PWM) |
+| Pino 5 | Vazio | Chave mecânica |
 
 ### Mecânica da tampa
 
