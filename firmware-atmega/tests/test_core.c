@@ -514,6 +514,71 @@ static void test_tach_crosstalk_filter(void) {
     assert(stuck_pulses <= 1U);
 }
 
+/* Controle automático do servo acoplado ao PID com curso calibrado (+3 passos) e
+ * parada pelo fim de curso real (door=0) ao fechar. */
+static void test_servo_auto_control(void) {
+    servo_jog_t j;
+    servo_jog_init(&j);
+
+    /* Abaixo de 70%: permanece fechado e parado */
+    assert(!servo_jog_auto_update(&j, false, 40.0f, false));
+    assert(j.auto_state == SERVO_AUTO_CLOSED && servo_jog_pending(&j) == 0);
+
+    /* Cooler >= 70%: abre exatamente SERVO_OPEN_STEPS (+3) e nunca acumula mais passos */
+    assert(servo_jog_auto_update(&j, false, 80.0f, false));
+    assert(j.auto_state == SERVO_AUTO_OPEN && servo_jog_pending(&j) == SERVO_OPEN_STEPS);
+    jog_run_until_idle(&j);
+    assert(j.angle_deg == SERVO_OPEN_STEPS * SERVO_STEP_DEG);
+
+    /* Permanecer em 100% ou na zona de histerese (55..70%) não move o servo novamente */
+    for (int i = 0; i < 20; i++) {
+        assert(!servo_jog_auto_update(&j, false, 100.0f, true));
+        assert(!servo_jog_auto_update(&j, false, 62.0f, true));
+    }
+    assert(servo_jog_pending(&j) == 0 && j.auto_state == SERVO_AUTO_OPEN);
+
+    /* Cooler <= 55%: fecha 1 passo por vez e para assim que door_open virar false (re-zera 0 deg) */
+    assert(servo_jog_auto_update(&j, false, 40.0f, true));
+    assert(j.auto_state == SERVO_AUTO_CLOSING && servo_jog_pending(&j) == -1);
+    jog_run_until_idle(&j);
+    assert(servo_jog_auto_update(&j, false, 40.0f, true));
+    assert(servo_jog_pending(&j) == -1);
+    jog_run_until_idle(&j);
+    /* Fim de curso fechou (door_open = false): para imediatamente e re-zera ângulo */
+    assert(servo_jog_auto_update(&j, false, 40.0f, false));
+    assert(j.auto_state == SERVO_AUTO_CLOSED && servo_jog_pending(&j) == 0 && j.angle_deg == 0U);
+
+    /* Falha térmica abre +3 passos; ao voltar ao normal sem fim de curso (door sempre true),
+     * trava em SERVO_CLOSE_MAX_STEPS (5) para nunca girar sem parar */
+    assert(servo_jog_auto_update(&j, true, 0.0f, false));
+    assert(j.auto_state == SERVO_AUTO_OPEN && servo_jog_pending(&j) == SERVO_OPEN_STEPS);
+    jog_run_until_idle(&j);
+
+    int close_steps = 0;
+    for (int i = 0; i < 20; i++) {
+        servo_jog_auto_update(&j, false, 0.0f, true);
+        if (servo_jog_pending(&j) < 0) {
+            close_steps += -servo_jog_pending(&j);
+            jog_run_until_idle(&j);
+        }
+    }
+    assert(close_steps == SERVO_CLOSE_MAX_STEPS);
+    assert(j.auto_state == SERVO_AUTO_CLOSED && servo_jog_pending(&j) == 0);
+
+    /* Reabrir no meio do fechamento compensa só os passos já descidos (nunca passa do teto +3) */
+    servo_jog_init(&j);
+    servo_jog_auto_update(&j, false, 90.0f, false);
+    jog_run_until_idle(&j);
+    /* Desce 1 passo */
+    servo_jog_auto_update(&j, false, 20.0f, true);
+    jog_run_until_idle(&j);
+    /* Temperatura sobe de novo antes de fechar: deve repor apenas +1 passo */
+    assert(servo_jog_auto_update(&j, false, 85.0f, true));
+    assert(j.auto_state == SERVO_AUTO_OPEN && servo_jog_pending(&j) == 1);
+    jog_run_until_idle(&j);
+    assert(j.angle_deg == SERVO_OPEN_STEPS * SERVO_STEP_DEG);
+}
+
 int main(void) {
     test_pid_cooling_direction_and_terms();
     test_pid_anti_windup();
@@ -528,6 +593,7 @@ int main(void) {
     test_menu_servo_jog();
     test_servo_jog_steps();
     test_tach_crosstalk_filter();
-    printf("ALL TESTS PASSED (13/13)\n");
+    test_servo_auto_control();
+    printf("ALL TESTS PASSED (14/14)\n");
     return 0;
 }

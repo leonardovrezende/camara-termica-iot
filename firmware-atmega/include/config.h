@@ -88,18 +88,23 @@
 #define COOLER_PWM_TOP      320U   /* 16 MHz / (2 x 320) = 25 kHz */
 
 /* Servo da tampa (TowerPro MG996R 360 deg rotação contínua em PB3/D11, Timer2 50 Hz).
- * Sem realimentação de posição: cada passo manual (seta do dashboard ou giro do encoder na
- * tela SERVO) é um giro de SERVO_STEP_MS no sentido pedido e uma pausa parado. O ângulo do
- * passo depende da velocidade real do servo: calibrar na caixa (36 passos = 1 volta) e
- * ajustar SERVO_STEP_MS (múltiplo de 20 ms) ou os pulsos. A segurança térmica age só no cooler. */
-#define SERVO_PERIOD_MS        20U    /* tarefa do servo: 1 quadro de 50 Hz */
-#define SERVO_STOP_US          1500U  /* ponto morto (parado) do MG996R 360 deg */
-#define SERVO_POS_US           1360U  /* sentido positivo (seta direita, encoder horário) */
-#define SERVO_NEG_US           1640U  /* sentido negativo (seta esquerda, encoder anti-horário) */
-#define SERVO_STEP_DEG         10U    /* ângulo nominal de um passo */
-#define SERVO_STEP_MS          60U    /* giro por passo (3 quadros; estimativa inicial) */
-#define SERVO_STEP_GAP_MS      40U    /* pausa parado entre passos seguidos */
-#define SERVO_JOG_MAX_PENDING  36     /* passos acumulados no máximo (1 volta) */
+ * Controle acoplado ao PID com curso calibrado na maquete + ajuste manual:
+ * - Abre automaticamente SERVO_OPEN_STEPS (+3 passos) com cooler >= 70% ou falha térmica.
+ * - Fecha 1 passo por vez com cooler <= 55% (histerese), parando assim que o fim de curso
+ *   indica tampa fechada (door=0) ou no limite seguro SERVO_CLOSE_MAX_STEPS (5 passos).
+ * - Setas do dashboard e tela SERVO do encoder continuam operando normalmente. */
+#define SERVO_PERIOD_MS             20U    /* tarefa do servo: 1 quadro de 50 Hz */
+#define SERVO_STOP_US               1500U  /* ponto morto (parado) do MG996R 360 deg */
+#define SERVO_POS_US                1360U  /* sentido positivo: abre tampa (seta direita / horário) */
+#define SERVO_NEG_US                1640U  /* sentido negativo: fecha tampa (seta esquerda / anti-horário) */
+#define SERVO_STEP_DEG              10U    /* ângulo nominal de um passo */
+#define SERVO_STEP_MS               60U    /* giro por passo (3 quadros) */
+#define SERVO_STEP_GAP_MS           40U    /* pausa parado entre passos seguidos */
+#define SERVO_JOG_MAX_PENDING       36     /* passos acumulados no máximo (1 volta) */
+#define SERVO_AUTO_OPEN_COOLER_PCT  70.0f  /* abre tampa quando cooler >= 70% */
+#define SERVO_AUTO_CLOSE_COOLER_PCT 55.0f  /* histerese: fecha quando cooler <= 55% */
+#define SERVO_OPEN_STEPS            3      /* curso útil calibrado na caixa (libera fim de curso) */
+#define SERVO_CLOSE_MAX_STEPS       5      /* trava máxima fechando se fim de curso falhar */
 
 /* Monitor do tacômetro (avaliado a cada 1 s) */
 #define FAN_PERIOD_MS          1000U

@@ -425,9 +425,9 @@
       <div class="bar-bg"><div class="bar-fill" id="barCooler"></div></div>
     </div>
     <div class="card">
-      <div class="kpi-label">Servo MG996R 360° (passos)</div>
+      <div class="kpi-label">Servo MG996R 360° (tampa)</div>
       <div class="kpi-value num" id="kpiServo">-- °</div>
-      <div class="kpi-sub" id="kpiServoHint">Ângulo estimado pela soma dos passos</div>
+      <div class="kpi-sub" id="kpiServoHint">Abre +3 passos (cooler &gt;= 70%) · fecha no fim de curso</div>
       <div class="bar-bg"><div class="bar-fill" id="barServo"></div></div>
     </div>
   </section>
@@ -510,7 +510,7 @@
         </div>
 
         <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
-          <div class="kpi-label" style="margin-bottom: 8px;">Servo da tampa · passos manuais</div>
+          <div class="kpi-label" style="margin-bottom: 8px;">Servo da tampa · automático (PID) + ajuste manual</div>
           <div class="jog">
             <button id="btnJogNeg" title="Seta ← do teclado" aria-label="Um passo de 10 graus no sentido negativo">◀ −10°</button>
             <svg class="dial" viewBox="0 0 100 100" role="img" aria-label="Ângulo estimado do servo">
@@ -525,7 +525,7 @@
             </svg>
             <button id="btnJogPos" title="Seta → do teclado" aria-label="Um passo de 10 graus no sentido positivo">+10° ▶</button>
           </div>
-          <div class="kpi-sub" id="servoCtlHint" style="margin-top: 8px;">Use as setas <kbd>←</kbd> <kbd>→</kbd> do teclado ou os botões: cada toque envia na hora um passo de ~10°. O servo contínuo não informa a posição; o mostrador soma os passos. A segurança térmica age só no cooler.</div>
+          <div class="kpi-sub" id="servoCtlHint" style="margin-top: 8px;">Automático: abre +3 passos com cooler &ge; 70% (ou falha térmica) e fecha 1 passo por vez com cooler &le; 55% até o fim de curso (re-zera em 0°). Ajuste manual livre pelas setas <kbd>←</kbd> <kbd>→</kbd> ou pelos botões.</div>
         </div>
 
         <div class="toast" id="toast"></div>

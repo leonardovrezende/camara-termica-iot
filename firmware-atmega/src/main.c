@@ -105,8 +105,9 @@ static void task_control(void) {
         g_temp_c = adc_read_lm35_c(LM35_ADC_CH);
     }
 
-    /* Segurança térmica: falha do LM35 ou sobretemperatura (>= 75 C) forçam cooler 100%.
-     * A tampa não entra na segurança: só se move por comando manual. */
+    /* Segurança térmica: falha do LM35 ou sobretemperatura (>= 75 C) forçam cooler 100%
+     * e abertura da tampa (+3 passos). Em operação normal, o servo acompanha o PID
+     * (abre >= 70%, fecha 1 passo por vez <= 55% até o fim de curso). */
     safety_fault_t fault = safety_update(&g_safety, g_temp_c);
     float out_pct = 0.0f;
     if (fault == SAFETY_OK) {
@@ -115,7 +116,11 @@ static void task_control(void) {
         pid_reset(&g_pid);
     }
 
-    actuators_set_cooler_pct(safety_cooler_cmd(fault, out_pct));
+    float cooler_cmd = safety_cooler_cmd(fault, out_pct);
+    actuators_set_cooler_pct(cooler_cmd);
+    if (servo_jog_auto_update(&g_servo, fault != SAFETY_OK, cooler_cmd, g_door_open)) {
+        g_send_now = true;
+    }
 }
 
 /* Tarefa 200 ms (5 Hz): atualização do LCD 16x2 (com cache anti-flicker) */

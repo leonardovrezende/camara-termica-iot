@@ -3,7 +3,7 @@
 Disciplina: Sistemas Embarcados I (ELE15942), 2026/2  
 Equipe: Leonardo Rezende e Leonardo Roxo  
 
-Controlador PID em C11 bare metal no ATmega328P para controle térmico de uma câmara com lâmpada halógena de 60 W. O sistema atua sobre um cooler 12 V de 4 fios (PWM de 25 kHz) e um servomotor TowerPro MG996R na tampa superior (PWM de 50 Hz, movido em passos manuais de ~10° pelas setas do teclado no dashboard ou pelo encoder), conta com interface local (LCD 16x2 I2C e encoder rotativo) e envia telemetria em tempo real via ESP32 e MQTT para um dashboard web.
+Controlador PID em C11 bare metal no ATmega328P para controle térmico de uma câmara com lâmpada halógena de 60 W. O sistema atua sobre um cooler 12 V de 4 fios (PWM de 25 kHz) e um servomotor TowerPro MG996R 360° na tampa superior (PWM de 50 Hz, acoplado ao PID com abertura calibrada em 3 passos, fechamento até o fim de curso e ajuste manual pelo dashboard ou encoder), conta com interface local (LCD 16x2 I2C e encoder rotativo) e envia telemetria em tempo real via ESP32 e MQTT para um dashboard web.
 
 Links diretos: [Dashboard Web ao vivo](https://leonardovrezende.github.io/camara-termica-iot/) | [Relatório técnico](docs/relatorio-tecnico.md) | [Esquemático elétrico (PDF)](hardware/kicad/esquematico.pdf) | [Guias de montagem](hardware/montagem/README.md)
 
@@ -69,15 +69,15 @@ Pinos livres: `D5`, `D6`, `D7`, `D8`, `D12`, `D13`, `A2` e `A3`.
 3. Proteção USB: desligue ou desconecte os `5,0 V` da fonte antes de plugar o cabo USB no Uno ou no ESP32.
 4. Divisor na UART: nunca ligue `D1` (5 V) direto em `P16` (3,3 V) do ESP32; passe sempre por `1 kΩ / 2,2 kΩ`.
 5. Lâmpada halógena isolada: no laboratório, os 4 canais de 0 a 30 V em série (Keithley 2 e 3) alimentam a lâmpada sem compartilhar GND com as placas.
-6. Proteção térmica no firmware: com falha do LM35 (abaixo de 5 °C ou acima de 105 °C por 300 ms) ou sobretemperatura (75 °C ou mais), o ATmega força o cooler a 100%. A tampa não entra na proteção: continua só no controle manual.
+6. Proteção térmica no firmware: com falha do LM35 (abaixo de 5 °C ou acima de 105 °C por 300 ms) ou sobretemperatura (75 °C ou mais), o ATmega força o cooler a 100% e abre a tampa superior em 3 passos pelo servo.
 
-### Servo da tampa em passos manuais (MG996R 360°)
+### Servo da tampa (MG996R 360°, automático + manual)
 
-O servo só se move por comando manual, um passo de ~10° por vez: não há automação ligada ao cooler nem à proteção térmica.
+O servo participa do controle térmico em passos discretos calibrados na maquete (`60 ms` de giro + `40 ms` de pausa por passo, ~10°) e aceita ajuste manual livre:
 
-- **Dashboard:** setas `←` e `→` do teclado (ou os botões `◀ −10°` e `+10° ▶`). Cada toque publica na hora `{"servo_step": -1}` ou `{"servo_step": 1}` no tópico `.../cmd`, sem botão de confirmar. Segurar a tecla não repete o passo, e as setas são ignoradas enquanto se digita num campo. O mostrador circular e o card do topo mostram o ângulo estimado.
-- **Encoder:** tela `SERVO (TAMPA)`, a um passo anti-horário da tela inicial. Clique para entrar no modo de passos (`>GIRE: 10°/PASSO`): cada passo do encoder vira um passo do servo no mesmo sentido (horário = positivo). A linha de baixo mostra `Ang~120° (est.)`, ou `Ang~120° gira+3` com passos na fila. Novo clique sai do modo; segurar o botão por 0,8 s também sai e vai para a próxima tela.
-- **Como o passo funciona:** o MG996R 360° não informa a posição; o pulso escolhe só sentido e velocidade. Cada passo é um giro de `SERVO_STEP_MS = 60 ms` (3 quadros de 50 Hz) a `1360 us` (positivo) ou `1640 us` (negativo), seguido de `40 ms` parado, para que todo passo parta do repouso. Passos opostos na fila se cancelam, e a fila vai até 36 passos (uma volta) em cada sentido. O ângulo mostrado é só a soma dos passos (`0..359°`, começa em 0 no boot). **Calibração:** os 60 ms são estimativa; na caixa, dê 36 passos e confira se o servo deu uma volta, ajustando `SERVO_STEP_MS` (múltiplo de 20 ms) em `include/config.h`.
+- **Automático (acoplado ao PID e à segurança):** quando `cooler >= 70%` ou há falha térmica, abre exatamente `+3` passos (`1360 us`, liberando o fim de curso `door = 1` sem forçar além do limite mecânico). Com histerese, quando `cooler <= 55%` (sem falha), fecha 1 passo por vez (`1640 us`) e para na hora em que o fim de curso indica tampa fechada (`door = 0`), re-zerando o ângulo estimado em `0°` (com trava máxima de 5 passos caso o fim de curso desconecte).
+- **Dashboard (manual):** setas `←` e `→` do teclado (ou os botões `◀ −10°` e `+10° ▶`) publicam na hora `{"servo_step": -1}` ou `{"servo_step": 1}` em `.../cmd`. O mostrador circular e o card do topo exibem o ângulo estimado.
+- **Encoder (manual):** tela `SERVO (TAMPA)`, a um passo anti-horário da tela inicial. Clique para entrar no modo de passos (`>GIRE: 10°/PASSO`); cada clique do encoder move 1 passo no mesmo sentido. Novo clique sai do modo; segurar o botão por 0,8 s avança para a próxima tela.
 
 ## 4. Esquemático oficial e guias de montagem
 
