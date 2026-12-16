@@ -114,7 +114,7 @@ static void test_protocol_checksum_and_parser(void) {
     pid_compute(&pid, 32.5f, 0.1f);
     char tel[128];
     proto_format_telemetry(tel, (uint8_t)sizeof(tel), 32.5f, &pid, 45U, false, true, SAFETY_OK,
-                           0U, 2400U, 0U);
+                           0U, 2400U, 0U, 0U);
     assert(strncmp(tel, "T,32.50,30.00,2.50,", 19) == 0);
     assert(proto_verify_and_strip(tel));
 
@@ -123,30 +123,37 @@ static void test_protocol_checksum_and_parser(void) {
     pid.term_p     = -0.002f;
     pid.term_d     = -0.004f;
     proto_format_telemetry(tel, (uint8_t)sizeof(tel), 30.0f, &pid, 0U, false, true, SAFETY_OK,
-                           0U, 0U, 0U);
+                           0U, 0U, 0U, 0U);
     assert(strstr(tel, "-0.00") == NULL);
 
-    /* Telemetria: T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,warn,rpm,servo (17 campos) */
+    /* Telemetria: T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,warn,rpm,servo,servo_sp
+     * (18 campos): servo = abertura estimada da tampa, servo_sp = alvo do controle manual */
     proto_format_telemetry(tel, (uint8_t)sizeof(tel), 80.0f, &pid, 100U, false, false,
-                           SAFETY_OVERTEMP, WARN_FAN_STALL, 3850U, 100U);
+                           SAFETY_OVERTEMP, WARN_FAN_STALL, 3850U, 40U, 100U);
     assert(proto_verify_and_strip(tel));
     int fields = 1;
     for (const char *c = tel; *c; c++) {
         if (*c == ',') fields++;
     }
-    assert(fields == 17);
+    assert(fields == 18);
     assert(strstr(tel, ",100,0,") != NULL); /* cooler, door */
-    /* fault, warn, rpm, servo no fim (o checksum já foi removido) */
-    const char *tail = ",2,8,3850,100";
+    /* fault, warn, rpm, servo, servo_sp no fim (o checksum já foi removido) */
+    const char *tail = ",2,8,3850,40,100";
     assert(strcmp(tel + strlen(tel) - strlen(tail), tail) == 0);
 
     /* Pior caso (valores longos e negativos) cabe no buffer de 128 bytes com checksum */
     pid_init(&pid, 199.99f, 49.99f, 99.99f, 65.0f);
     pid.last_error = -999.99f; pid.term_p = -9999.99f; pid.term_i = -9999.99f; pid.term_d = -9999.99f;
     proto_format_telemetry(tel, (uint8_t)sizeof(tel), -99.0f, &pid, 100U, true, true,
-                           SAFETY_SENSOR_FAULT, WARN_FAN_STALL, 65535U, 100U);
+                           SAFETY_SENSOR_FAULT, WARN_FAN_STALL, 65535U, 100U, 100U);
     assert(strlen(tel) < sizeof(tel) - 1U);
     assert(proto_verify_and_strip(tel));
+
+    /* Controle manual da tampa: SET,SERVO,<0..100> */
+    assert(proto_parse_command("SET,SERVO,50", &cmd));
+    assert(cmd.type == PROTO_CMD_SET_SERVO);
+    assert(nearf(cmd.val1, 50.0f, 0.001f));
+    assert(!proto_parse_command("SET,SERVO,", &cmd));
 
     /* Comandos removidos são rejeitados */
     assert(!proto_parse_command("SET,HEAT,50", &cmd));
@@ -157,6 +164,7 @@ static void test_menu_navigation_and_editing(void) {
     pid_ctrl_t pid;
     menu_state_t m;
     bool sim = false;
+    uint8_t servo = 0U;
 
     pid_init(&pid, 10.0f, 0.5f, 2.0f, 30.0f);
     menu_init(&m);
@@ -166,23 +174,23 @@ static void test_menu_navigation_and_editing(void) {
     assert(MENU_SCREEN_PID_TERMS == MENU_SCREEN_STATUS + 1);
 
     /* Gira 2 passos (status -> termos PID -> EDIT_SP) */
-    menu_handle_input(&m, 2, false, false, &pid, &sim);
+    menu_handle_input(&m, 2, false, false, &pid, &sim, &servo, false);
     assert(m.screen == MENU_SCREEN_EDIT_SP);
     assert(!m.editing);
 
     /* Click curto -> entra em edição; gira +3 -> +1.5 C */
-    menu_handle_input(&m, 0, true, false, &pid, &sim);
+    menu_handle_input(&m, 0, true, false, &pid, &sim, &servo, false);
     assert(m.editing);
-    menu_handle_input(&m, 3, false, false, &pid, &sim);
+    menu_handle_input(&m, 3, false, false, &pid, &sim, &servo, false);
     assert(nearf(pid.setpoint, 31.5f, 0.001f));
 
     /* Long press -> solicita gravação na EEPROM */
-    menu_handle_input(&m, 0, false, true, &pid, &sim);
+    menu_handle_input(&m, 0, false, true, &pid, &sim, &servo, false);
     assert(!m.editing);
     assert(m.save_requested);
 
     /* Linhas LCD sempre têm exatamente 16 caracteres */
-    menu_telemetry_t tel = {32.4f, 45U, 0U, false, true, SAFETY_OK, 0U, 2400U};
+    menu_telemetry_t tel = {32.4f, 45U, 0U, 0U, false, true, SAFETY_OK, 0U, 2400U};
     char l0[17], l1[17];
     m.screen = MENU_SCREEN_STATUS;
     menu_format_lines(&m, &pid, &tel, l0, l1);
@@ -200,6 +208,60 @@ static void test_menu_navigation_and_editing(void) {
     tel.warn  = WARN_FAN_STALL;
     menu_format_lines(&m, &pid, &tel, l0, l1);
     assert(strlen(l1) == 16U && strstr(l1, "COOLER PARADO") != NULL);
+    tel.warn = 0U;
+}
+
+/* Controle manual da tampa pelo encoder: tela própria, a um passo anti-horário do STATUS */
+static void test_menu_servo_manual(void) {
+    pid_ctrl_t pid;
+    menu_state_t m;
+    bool sim = false;
+    uint8_t servo = 0U;
+    char l0[17], l1[17];
+
+    pid_init(&pid, 10.0f, 0.5f, 2.0f, 30.0f);
+    menu_init(&m);
+    assert(MENU_SCREEN_EDIT_SERVO == MENU_SCREEN_COUNT - 1);
+
+    /* Um passo anti-horário a partir do STATUS chega na tela da tampa */
+    menu_handle_input(&m, -1, false, false, &pid, &sim, &servo, false);
+    assert(m.screen == MENU_SCREEN_EDIT_SERVO);
+    assert(!m.servo_requested);  /* navegar não move a tampa */
+
+    /* Clique entra em edição; cada passo vale SERVO_MANUAL_STEP_PCT e pede o movimento */
+    menu_handle_input(&m, 0, true, false, &pid, &sim, &servo, false);
+    assert(m.editing);
+    menu_handle_input(&m, 3, false, false, &pid, &sim, &servo, false);
+    assert(servo == 3U * SERVO_MANUAL_STEP_PCT);
+    assert(m.servo_requested);
+    m.servo_requested = false;
+
+    /* Satura em 0 e 100%; girar para fechar já fechada ainda pede o fechamento (recalibra no fim de curso) */
+    menu_handle_input(&m, 20, false, false, &pid, &sim, &servo, false);
+    assert(servo == 100U);
+    menu_handle_input(&m, -30, false, false, &pid, &sim, &servo, false);
+    assert(servo == 0U);
+    m.servo_requested = false;
+    menu_handle_input(&m, -1, false, false, &pid, &sim, &servo, false);
+    assert(servo == 0U && m.servo_requested);
+    m.servo_requested = false;
+
+    /* Com falha térmica a tampa fica travada aberta pela segurança: o encoder não a move */
+    menu_handle_input(&m, 2, false, false, &pid, &sim, &servo, true);
+    assert(servo == 0U && !m.servo_requested);
+
+    /* LCD: alvo e abertura estimada; aviso de emergência com falha */
+    menu_telemetry_t tel = {32.4f, 45U, 30U, 50U, true, false, SAFETY_OK, 0U, 2400U};
+    menu_format_lines(&m, &pid, &tel, l0, l1);
+    assert(strlen(l0) == 16U && strlen(l1) == 16U);
+    assert(strstr(l0, "TAMPA") != NULL);
+    assert(strstr(l1, "50%") != NULL && strstr(l1, "30%") != NULL);
+    tel.servo_pct = 100U; tel.servo_target_pct = 100U;
+    menu_format_lines(&m, &pid, &tel, l0, l1);
+    assert(strlen(l1) == 16U);
+    tel.fault = SAFETY_OVERTEMP;
+    menu_format_lines(&m, &pid, &tel, l0, l1);
+    assert(strlen(l1) == 16U && strstr(l1, "EMERG") != NULL);
 }
 
 /* Regressão ponto 1: LM35 desconectado (~0 C) ou saturado (~110 C) não pode deixar
@@ -297,73 +359,106 @@ static void test_fan_rpm_and_stall(void) {
     }
 }
 
-static void test_safety_servo_command(void) {
-    /* Operação normal abaixo do limiar: tampa permanece fechada (0%) */
-    assert(nearf(safety_servo_cmd(SAFETY_OK, 0.0f), 0.0f, 0.001f));
-    assert(nearf(safety_servo_cmd(SAFETY_OK, 50.0f), 0.0f, 0.001f));
-    assert(nearf(safety_servo_cmd(SAFETY_OK, SERVO_START_COOLER_PCT), 0.0f, 0.001f));
-
-    /* Acima do limiar: abertura proporcional até 100% com cooler em 100% */
-    float mid = (SERVO_START_COOLER_PCT + 100.0f) * 0.5f;
-    assert(nearf(safety_servo_cmd(SAFETY_OK, mid), 50.0f, 0.05f));
-    assert(nearf(safety_servo_cmd(SAFETY_OK, 100.0f), 100.0f, 0.001f));
-    assert(nearf(safety_servo_cmd(SAFETY_OK, 130.0f), 100.0f, 0.001f));
-
-    /* Falha de sensor ou sobretemperatura: abre 100% imediatamente (fail-safe) */
-    assert(nearf(safety_servo_cmd(SAFETY_SENSOR_FAULT, 0.0f), 100.0f, 0.001f));
-    assert(nearf(safety_servo_cmd(SAFETY_OVERTEMP, 0.0f), 100.0f, 0.001f));
+/* Passos do controle da tampa no período real da tarefa (20 ms) */
+static uint16_t servo_run(servo360_ctrl_t *sc, safety_fault_t fault, bool lid_open, uint16_t ms) {
+    uint16_t p = sc->pulse_us;
+    for (uint16_t t = 0; t < ms; t = (uint16_t)(t + SERVO_PERIOD_MS)) {
+        p = servo360_step(sc, fault, lid_open, SERVO_PERIOD_MS);
+    }
+    return p;
 }
 
-static void test_servo360_control(void) {
+/* A tampa só se move por comando manual (dashboard ou encoder) ou pela segurança térmica.
+ * Regressão: a automação antiga abria a tampa sozinha com cooler >= 70%; a API nova nem
+ * recebe o comando do cooler. */
+static void test_servo360_manual_control(void) {
     servo360_ctrl_t sc;
     servo360_init(&sc);
 
-    /* Boot: parado em 1500 us (nunca gira sem comando) */
-    assert(sc.phase == SERVO360_CLOSED);
+    /* Boot: parado em 1500 us, fechada, alvo 0% */
+    assert(sc.pulse_us == SERVO_STOP_US && sc.opening_pct == 0U && sc.target_pct == 0U);
+    assert(servo_run(&sc, SAFETY_OK, false, 1000U) == SERVO_STOP_US);
+
+    /* Tampa aberta à mão sem comando: nunca gira por conta própria */
+    assert(servo_run(&sc, SAFETY_OK, true, 1000U) == SERVO_STOP_US);
+
+    /* Alvo 50%: gira para abrir por metade de SERVO_OPEN_TRAVEL_MS e para */
+    assert(servo360_set_target(&sc, SAFETY_OK, 50));
+    assert(servo360_step(&sc, SAFETY_OK, false, SERVO_PERIOD_MS) == SERVO_OPEN_US);
+    uint16_t open_steps = 1U;
+    while (sc.pulse_us == SERVO_OPEN_US && open_steps < 100U) {
+        servo360_step(&sc, SAFETY_OK, true, SERVO_PERIOD_MS);
+        open_steps++;
+    }
     assert(sc.pulse_us == SERVO_STOP_US);
+    assert(open_steps == (SERVO_OPEN_TRAVEL_MS / 2U) / SERVO_PERIOD_MS + 1U);
+    assert(sc.opening_pct == 50U);
+    assert(servo_run(&sc, SAFETY_OK, true, 1000U) == SERVO_STOP_US); /* fica parada */
+
+    /* 100%: completa a abertura; 30%: recua até a estimativa chegar a 30% */
+    assert(servo360_set_target(&sc, SAFETY_OK, 100));
+    servo_run(&sc, SAFETY_OK, true, SERVO_OPEN_TRAVEL_MS);
+    assert(sc.pulse_us == SERVO_STOP_US && sc.opening_pct == 100U);
+    assert(servo360_set_target(&sc, SAFETY_OK, 30));
+    assert(servo360_step(&sc, SAFETY_OK, true, SERVO_PERIOD_MS) == SERVO_CLOSE_US);
+    servo_run(&sc, SAFETY_OK, true, SERVO_OPEN_TRAVEL_MS);
+    assert(sc.pulse_us == SERVO_STOP_US && sc.opening_pct == 30U);
+
+    /* Alvo fora da resolução do passo de 20 ms (25% = 150 ms): para perto do alvo, sem oscilar */
+    assert(servo360_set_target(&sc, SAFETY_OK, 25));
+    servo_run(&sc, SAFETY_OK, true, 200U);
+    assert(sc.pulse_us == SERVO_STOP_US && sc.opening_pct == 25U);
+    assert(servo_run(&sc, SAFETY_OK, true, 1000U) == SERVO_STOP_US);
+
+    /* Fechar (0%): gira até o fim de curso fechar, mesmo depois de a estimativa zerar */
+    assert(servo360_set_target(&sc, SAFETY_OK, 0));
+    servo_run(&sc, SAFETY_OK, true, SERVO_OPEN_TRAVEL_MS);
+    assert(sc.pulse_us == SERVO_CLOSE_US && sc.opening_pct == 0U);
+    assert(servo360_step(&sc, SAFETY_OK, false, SERVO_PERIOD_MS) == SERVO_STOP_US);
     assert(sc.opening_pct == 0U);
-    assert(servo360_step(&sc, SAFETY_OK, 30.0f, false, 100U) == SERVO_STOP_US);
 
-    /* Cooler >= 70%: gira para abrir por SERVO_OPEN_TRAVEL_MS e depois PARA em 1500 us */
-    uint16_t p = servo360_step(&sc, SAFETY_OK, 80.0f, false, 100U);
-    assert(p == SERVO_OPEN_US);
-    assert(sc.phase == SERVO360_OPENING);
-    for (int i = 0; i < (int)(SERVO_OPEN_TRAVEL_MS / 100U); i++) {
-        p = servo360_step(&sc, SAFETY_OK, 80.0f, true, 100U);
+    /* Sem fim de curso, o fechamento para no timeout (nunca gira para sempre) */
+    assert(servo360_set_target(&sc, SAFETY_OK, 100));
+    servo_run(&sc, SAFETY_OK, true, SERVO_OPEN_TRAVEL_MS + SERVO_PERIOD_MS);
+    assert(servo360_set_target(&sc, SAFETY_OK, 0));
+    uint16_t closing = 0U;
+    while (servo360_step(&sc, SAFETY_OK, true, SERVO_PERIOD_MS) == SERVO_CLOSE_US && closing < 5000U) {
+        closing = (uint16_t)(closing + SERVO_PERIOD_MS);
     }
-    assert(sc.phase == SERVO360_OPEN);
-    assert(p == SERVO_STOP_US);
-    assert(sc.opening_pct == 100U);
-
-    /* Histerese (entre 55% e 70%): mantém aberto e parado */
-    assert(servo360_step(&sc, SAFETY_OK, 60.0f, true, 100U) == SERVO_STOP_US);
-    assert(sc.phase == SERVO360_OPEN);
-
-    /* Cooler <= 55%: gira para fechar e PARA imediatamente ao fim de curso fechar (door=false) */
-    p = servo360_step(&sc, SAFETY_OK, 40.0f, true, 100U);
-    assert(p == SERVO_CLOSE_US);
-    assert(sc.phase == SERVO360_CLOSING);
-    p = servo360_step(&sc, SAFETY_OK, 40.0f, false, 100U);
-    assert(p == SERVO_STOP_US);
-    assert(sc.phase == SERVO360_CLOSED);
+    assert(closing >= SERVO_CLOSE_TIMEOUT_MS - SERVO_PERIOD_MS && closing <= SERVO_CLOSE_TIMEOUT_MS);
     assert(sc.opening_pct == 0U);
 
-    /* Falha térmica abre 100%, e ao fechar sem fim de curso o timeout impede giro infinito */
-    servo360_step(&sc, SAFETY_OVERTEMP, 0.0f, false, 100U);
-    assert(sc.phase == SERVO360_OPENING);
-    for (int i = 0; i < (int)(SERVO_OPEN_TRAVEL_MS / 100U) + 1; i++) {
-        servo360_step(&sc, SAFETY_OVERTEMP, 0.0f, true, 100U);
-    }
-    assert(sc.phase == SERVO360_OPEN);
-    assert(sc.pulse_us == SERVO_STOP_US);
+    /* Pedido explícito de fechar com a estimativa em 0 e a tampa aberta (ex.: reset com a
+     * tampa aberta): gira até o fim de curso, recalibrando a referência */
+    assert(servo360_set_target(&sc, SAFETY_OK, 0));
+    assert(servo360_step(&sc, SAFETY_OK, true, SERVO_PERIOD_MS) == SERVO_CLOSE_US);
+    assert(servo360_step(&sc, SAFETY_OK, false, SERVO_PERIOD_MS) == SERVO_STOP_US);
 
-    servo360_step(&sc, SAFETY_OK, 0.0f, true, 100U);
-    assert(sc.phase == SERVO360_CLOSING);
-    for (int i = 0; i < (int)(SERVO_CLOSE_TIMEOUT_MS / 100U) + 1; i++) {
-        p = servo360_step(&sc, SAFETY_OK, 0.0f, true, 100U);
-    }
-    assert(sc.phase == SERVO360_CLOSED);
-    assert(p == SERVO_STOP_US);
+    /* Alvo saturado em 0..100% */
+    assert(servo360_set_target(&sc, SAFETY_OK, 150) && sc.target_pct == 100U);
+    assert(servo360_set_target(&sc, SAFETY_OK, -5) && sc.target_pct == 0U);
+}
+
+static void test_servo360_safety_override(void) {
+    servo360_ctrl_t sc;
+    servo360_init(&sc);
+
+    /* Falha térmica abre 100% mesmo com alvo manual 0% */
+    assert(servo360_step(&sc, SAFETY_OVERTEMP, false, SERVO_PERIOD_MS) == SERVO_OPEN_US);
+    servo_run(&sc, SAFETY_OVERTEMP, true, SERVO_OPEN_TRAVEL_MS);
+    assert(sc.pulse_us == SERVO_STOP_US && sc.opening_pct == 100U && sc.target_pct == 100U);
+
+    /* Durante a falha o controle manual não fecha a tampa */
+    assert(!servo360_set_target(&sc, SAFETY_OVERTEMP, 0));
+    assert(!servo360_set_target(&sc, SAFETY_SENSOR_FAULT, 40));
+    assert(sc.target_pct == 100U);
+    assert(servo_run(&sc, SAFETY_OVERTEMP, true, 1000U) == SERVO_STOP_US);
+
+    /* A falha some: a tampa continua aberta (sem fechar sozinha); só o controle manual fecha */
+    assert(servo_run(&sc, SAFETY_OK, true, 2000U) == SERVO_STOP_US);
+    assert(sc.opening_pct == 100U && sc.target_pct == 100U);
+    assert(servo360_set_target(&sc, SAFETY_OK, 0));
+    assert(servo360_step(&sc, SAFETY_OK, true, SERVO_PERIOD_MS) == SERVO_CLOSE_US);
 }
 
 int main(void) {
@@ -377,8 +472,9 @@ int main(void) {
     test_safety_cooler_command();
     test_plant_lamp_always_on();
     test_fan_rpm_and_stall();
-    test_safety_servo_command();
-    test_servo360_control();
-    printf("ALL TESTS PASSED (12/12)\n");
+    test_menu_servo_manual();
+    test_servo360_manual_control();
+    test_servo360_safety_override();
+    printf("ALL TESTS PASSED (13/13)\n");
     return 0;
 }

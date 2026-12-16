@@ -57,7 +57,8 @@ static void send_telemetry_frame(void) {
                            (uint8_t)g_safety.fault,
                            g_fan_warn,
                            g_fan_rpm,
-                           actuators_get_servo_pct());
+                           actuators_get_servo_pct(),
+                           g_servo.target_pct);
     uart_puts(tx);
 }
 
@@ -70,18 +71,41 @@ static void task_inputs(void) {
     bool   lpress  = encoder_take_long_press();
 
     if (steps != 0 || press || lpress) {
-        menu_handle_input(&g_menu, steps, press, lpress, &g_pid, &g_sim_mode);
+        uint8_t servo_target = g_servo.target_pct;
+        menu_handle_input(&g_menu, steps, press, lpress, &g_pid, &g_sim_mode,
+                          &servo_target, g_safety.fault != SAFETY_OK);
         if (g_menu.save_requested) {
             g_menu.save_requested = false;
             save_current_config();
+        }
+        if (g_menu.servo_requested) {
+            g_menu.servo_requested = false;
+            (void)servo360_set_target(&g_servo, g_safety.fault, (int16_t)servo_target);
         }
         g_send_now = true;
     }
 }
 
+/* Fim de curso da tampa. No modo SIM não há chave real: a tampa conta como aberta
+ * quando a estimativa do servo é maior que zero ou quando a porta simulada está aberta. */
+static bool lid_is_open(void) {
+    if (g_sim_mode) {
+        return g_sim_door || (g_servo.pos_ms > 0U);
+    }
+    return door_is_open();
+}
+
+/* Tarefa 20 ms (1 quadro de 50 Hz): controle manual da tampa pelo servo 360 deg.
+ * Só o alvo manual (dashboard ou encoder) e a segurança térmica movem a tampa. */
+static void task_servo(void) {
+    bool lid_switch = g_sim_mode ? (g_servo.pos_ms > 0U) : door_is_open();
+    uint16_t servo_us = servo360_step(&g_servo, g_safety.fault, lid_switch, SERVO_PERIOD_MS);
+    actuators_set_servo_us(servo_us, g_servo.opening_pct);
+}
+
 /* Tarefa 100 ms (10 Hz): leitura de temperatura, PID e acionamento dos atuadores */
 static void task_control(void) {
-    g_door_open = g_sim_mode ? g_sim_door : door_is_open();
+    g_door_open = lid_is_open();
 
     if (g_sim_mode) {
         g_temp_c = plant_sim_step(&g_sim,
@@ -93,7 +117,7 @@ static void task_control(void) {
     }
 
     /* Segurança térmica: falha do LM35 ou sobretemperatura (>= 75 C) forçam
-     * cooler 100% e tampa 100% aberta. */
+     * cooler 100% aqui e tampa 100% aberta em task_servo(). */
     safety_fault_t fault = safety_update(&g_safety, g_temp_c);
     float out_pct = 0.0f;
     if (fault == SAFETY_OK) {
@@ -102,10 +126,7 @@ static void task_control(void) {
         pid_reset(&g_pid);
     }
 
-    float cooler_cmd = safety_cooler_cmd(fault, out_pct);
-    actuators_set_cooler_pct(cooler_cmd);
-    uint16_t servo_us = servo360_step(&g_servo, fault, cooler_cmd, g_door_open, PID_PERIOD_MS);
-    actuators_set_servo_us(servo_us, g_servo.opening_pct);
+    actuators_set_cooler_pct(safety_cooler_cmd(fault, out_pct));
 }
 
 /* Tarefa 200 ms (5 Hz): atualização do LCD 16x2 (com cache anti-flicker) */
@@ -123,6 +144,7 @@ static void task_lcd(void) {
     tel.temp_c     = g_temp_c;
     tel.cooler_pct = actuators_get_cooler_pct();
     tel.servo_pct  = actuators_get_servo_pct();
+    tel.servo_target_pct = g_servo.target_pct;
     tel.door_open  = g_door_open;
     tel.sim_mode   = g_sim_mode;
     tel.fault      = (uint8_t)g_safety.fault;
@@ -228,6 +250,22 @@ static void process_uart_commands(void) {
                 g_send_now = true;
                 break;
 
+            case PROTO_CMD_SET_SERVO: {
+                /* Controle manual da tampa (dashboard). Recusado durante falha térmica.
+                 * Satura antes de converter: valores enormes no terminal não estouram o int16. */
+                float pct = cmd.val1;
+                if (!(pct >= 0.0f)) pct = 0.0f;   /* também cobre NaN */
+                if (pct > 100.0f) pct = 100.0f;
+                if (servo360_set_target(&g_servo, g_safety.fault, (int16_t)(pct + 0.5f))) {
+                    proto_format_ack(tx_resp, (uint8_t)sizeof(tx_resp), "SERVO");
+                } else {
+                    proto_format_err(tx_resp, (uint8_t)sizeof(tx_resp), "SERVO_FAULT");
+                }
+                uart_puts(tx_resp);
+                g_send_now = true;
+                break;
+            }
+
             case PROTO_CMD_RESET_I:
                 pid_reset_integral(&g_pid);
                 proto_format_ack(tx_resp, (uint8_t)sizeof(tx_resp), "RESET_I");
@@ -294,6 +332,7 @@ int main(void) {
     scheduler_add(task_lcd,       LCD_PERIOD_MS,      15U);
     scheduler_add(task_telemetry, TELEMETRY_PERIOD_MS, 25U);
     scheduler_add(task_fan,       FAN_PERIOD_MS,      45U);
+    scheduler_add(task_servo,     SERVO_PERIOD_MS,     7U);
 
     sei();
 

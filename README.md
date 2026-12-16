@@ -3,7 +3,7 @@
 Disciplina: Sistemas Embarcados I (ELE15942), 2026/2  
 Equipe: Leonardo Rezende e Leonardo Roxo  
 
-Controlador PID em C11 bare metal no ATmega328P para controle térmico de uma câmara com lâmpada halógena de 60 W. O sistema atua sobre um cooler 12 V de 4 fios (PWM de 25 kHz) e um servomotor TowerPro MG996R na tampa superior (PWM de 50 Hz), conta com interface local (LCD 16x2 I2C e encoder rotativo) e envia telemetria em tempo real via ESP32 e MQTT para um dashboard web.
+Controlador PID em C11 bare metal no ATmega328P para controle térmico de uma câmara com lâmpada halógena de 60 W. O sistema atua sobre um cooler 12 V de 4 fios (PWM de 25 kHz) e um servomotor TowerPro MG996R na tampa superior (PWM de 50 Hz, controle manual pelo dashboard ou pelo encoder), conta com interface local (LCD 16x2 I2C e encoder rotativo) e envia telemetria em tempo real via ESP32 e MQTT para um dashboard web.
 
 ## 1. Arquitetura do sistema
 
@@ -12,7 +12,7 @@ Controlador PID em C11 bare metal no ATmega328P para controle térmico de uma c�
                                                           └──► [Servo MG996R 6 V (tampa superior)]
   [Lâmpada halógena 60 W sempre ligada em fonte isolada (carga térmica, fora da malha)]
   [LCD 16x2 I2C + Encoder] ◄──►  Time-Triggered (1 ms)
-                                       │ UART 38400 bps (NMEA *CS, 17 campos)
+                                       │ UART 38400 bps (NMEA *CS, 18 campos)
                                        ▼
                               [ESP32 (Wi-Fi + MQTT)]
                                        │ broker.emqx.io (TCP 1883 / WSS 8084)
@@ -67,7 +67,15 @@ Pinos livres: `D5`, `D6`, `D7`, `D8`, `D12`, `D13`, `A2` e `A3`.
 3. Proteção USB: desligue ou desconecte os `5,0 V` da fonte antes de plugar o cabo USB no Uno ou no ESP32.
 4. Divisor na UART: nunca ligue `D1` (5 V) direto em `P16` (3,3 V) do ESP32; passe sempre por `1 kΩ / 2,2 kΩ`.
 5. Lâmpada halógena isolada: no laboratório, os 4 canais de 0 a 30 V em série (Keithley 2 e 3) alimentam a lâmpada sem compartilhar GND com as placas.
-6. Proteção térmica no firmware: com falha do LM35 (abaixo de 5 °C ou acima de 105 °C por 300 ms) ou sobretemperatura (75 °C ou mais), o ATmega força o cooler a 100% e abre a tampa pelo servo a 100%.
+6. Proteção térmica no firmware: com falha do LM35 (abaixo de 5 °C ou acima de 105 °C por 300 ms) ou sobretemperatura (75 °C ou mais), o ATmega força o cooler a 100% e abre a tampa pelo servo a 100%. Enquanto a falha durar, o fechamento manual é recusado; depois que ela passa, a tampa continua aberta até ser fechada pelo controle manual.
+
+### Controle manual da tampa (servo MG996R 360°)
+
+A tampa só se move por comando manual ou pela proteção térmica do item 6; não há automação ligada ao cooler.
+
+- **Dashboard:** painel "Tampa (servo) · controle manual", com controle deslizante de 0 a 100% (passo de 10%) e os botões `Fechar`, `Mover para X %` e `Abrir 100 %`. Publica `{"servo": <0..100>}` no tópico `.../cmd`.
+- **Encoder:** tela `TAMPA (SERVO)`, a um passo anti-horário da tela inicial. Clique para editar; cada passo vale 10%, aplicado na hora. A linha de baixo mostra `Alvo 50% (30%)`, com o alvo e a abertura estimada.
+- **Como a posição é estimada:** o MG996R 360° não informa a posição. A abertura é estimada pelo tempo de giro: `1360 us` por `SERVO_OPEN_TRAVEL_MS = 600 ms` equivalem a 100%. O fechamento (`1640 us`) vai até o fim de curso (`door = 0`), que recalibra o zero, ou para no timeout de `1200 ms`. Pedir para fechar com a estimativa já em 0% e a tampa aberta (por exemplo, depois de um reset) gira de novo até o fim de curso.
 
 ## 4. Esquemático oficial e guias de montagem
 
@@ -122,15 +130,16 @@ Abra `docs/index.html` no navegador, acesse `https://leonardovrezende.github.io/
 
 Frames ASCII terminados em `\n` com checksum XOR (`*XX`) obrigatório na saída e aceito como opcional na entrada manual.
 
-Telemetria (ATmega -> ESP32, 2 Hz, 17 campos):
+Telemetria (ATmega -> ESP32, 2 Hz, 18 campos):
 
 ```text
-T,<temp>,<sp>,<err>,<P>,<I>,<D>,<cooler%>,<door>,<kp>,<ki>,<kd>,<sim>,<fault>,<warn>,<rpm>,<servo%>*CS
+T,<temp>,<sp>,<err>,<P>,<I>,<D>,<cooler%>,<door>,<kp>,<ki>,<kd>,<sim>,<fault>,<warn>,<rpm>,<servo%>,<servo_sp%>*CS
 ```
 
 - `temp`: leitura do LM35 em `A0` (`-99.00` em caso de falha de sensor).
 - `cooler%`: comando PWM do cooler (0 a 100%).
-- `servo%`: estado de abertura da tampa pelo servo 360° (abre quando `cooler >= 70%` ou falha térmica; fecha quando `cooler <= 55%` parando no fim de curso `door = 0` ou por timeout).
+- `servo%`: abertura estimada da tampa pelo tempo de giro do servo 360° (0 a 100%).
+- `servo_sp%`: alvo do controle manual (0 a 100%); a proteção térmica o força em 100%.
 - `door`: `1` quando a tampa está aberta (`A1 = LOW`), `0` fechada.
 - `fault`: `0` normal, `1` falha do LM35, `2` sobretemperatura (>= 75 °C, libera em <= 70 °C).
 - `warn`: bit `8` indica cooler parado (comandado >= 30% e < 300 rpm por 3 s).
@@ -142,4 +151,5 @@ Comandos (ESP32 -> ATmega):
 - `SET,PID,<kp>,<ki>,<kd>,<sp>*CS`
 - `SET,KP,<v>*CS`, `SET,KI,<v>*CS`, `SET,KD,<v>*CS`, `SET,SP,<v>*CS`
 - `SET,SIM,<0|1>*CS`, `SET,DOOR,<0|1>*CS` (porta simulada no modo SIM)
+- `SET,SERVO,<0..100>*CS`: alvo manual da tampa. Responde `ACK,SERVO`, ou `ERR,SERVO_FAULT` se houver falha térmica e o alvo for menor que 100%.
 - `RESET_I*CS`, `SAVE*CS`, `PING*CS`

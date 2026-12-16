@@ -67,10 +67,11 @@ void menu_init(menu_state_t *m) {
     m->editing        = false;
     m->dirty          = true;
     m->save_requested = false;
+    m->servo_requested = false;
 }
 
 static bool screen_is_editable(menu_screen_t s) {
-    return s >= MENU_SCREEN_EDIT_SP && s <= MENU_SCREEN_EDIT_SIM;
+    return s >= MENU_SCREEN_EDIT_SP && s <= MENU_SCREEN_EDIT_SERVO;
 }
 
 void menu_handle_input(menu_state_t *m,
@@ -78,7 +79,9 @@ void menu_handle_input(menu_state_t *m,
                        bool short_press,
                        bool long_press,
                        pid_ctrl_t *pid,
-                       bool *sim_mode) {
+                       bool *sim_mode,
+                       uint8_t *servo_target_pct,
+                       bool servo_locked) {
     if (long_press) {
         m->editing        = false;
         m->save_requested = true;
@@ -127,6 +130,18 @@ void menu_handle_input(menu_state_t *m,
                 *sim_mode = !(*sim_mode);
             }
             break;
+        case MENU_SCREEN_EDIT_SERVO: {
+            /* Falha térmica: a segurança mantém a tampa aberta e o encoder não a move */
+            if (servo_locked) {
+                break;
+            }
+            int16_t next = (int16_t)*servo_target_pct + (int16_t)enc_steps * (int16_t)SERVO_MANUAL_STEP_PCT;
+            if (next < 0) next = 0;
+            if (next > 100) next = 100;
+            *servo_target_pct  = (uint8_t)next;
+            m->servo_requested = true;  /* inclusive girar para fechar já em 0%: recalibra no fim de curso */
+            break;
+        }
         default:
             break;
     }
@@ -213,6 +228,20 @@ void menu_format_lines(const menu_state_t *m,
         case MENU_SCREEN_EDIT_SIM:
             put_str(line0, 0, m->editing ? ">EDIT MODO SIM  " : " MODO SIMULACAO ");
             p1 = put_str(line1, p1, tel->sim_mode ? "SIMULADO (ON)" : "SENSOR LM35");
+            break;
+
+        case MENU_SCREEN_EDIT_SERVO:
+            put_str(line0, 0, m->editing ? ">EDIT TAMPA     " : " TAMPA (SERVO)  ");
+            if (tel->fault != SAFETY_OK) {
+                put_str(line1, 0, "EMERG: ABRE 100%");
+                break;
+            }
+            /* L1: "Alvo 50% (30%)" = alvo manual (abertura estimada) */
+            p1 = put_str(line1, p1, "Alvo ");
+            p1 = put_int(line1, p1, tel->servo_target_pct);
+            p1 = put_str(line1, p1, "% (");
+            p1 = put_int(line1, p1, tel->servo_pct);
+            p1 = put_str(line1, p1, "%)");
             break;
 
         default:

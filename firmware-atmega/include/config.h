@@ -28,7 +28,7 @@
  *     PB2 (D10) / OC1B : fio azul (PWM) do cooler 12 V 4 fios, via 200R em série
  *     PB1 (D9)         : tacômetro (coletor aberto, 2 pulsos/volta), via 1k em série,
  *                        com pull-up interno e filtro de 2 ms no Timer0
- *   Timer2    : CTC 4 us/tick -> PWM 50 Hz (20 ms) para o servo da tampa
+ *   Timer2    : CTC 4 us/tick -> PWM 50 Hz (20 ms) para o servo da tampa (controle manual)
  *     PB3 (D11)        : fio laranja (PWM) do servo TowerPro MG996R, via 330R em série
  *                        (alimentação direta de 6,0 V / 2,5 A da fonte)
  *
@@ -86,16 +86,17 @@
 #define COOLER_MIN_RUN_PCT  20U
 #define COOLER_PWM_TOP      320U   /* 16 MHz / (2 x 320) = 25 kHz */
 
-/* Servo da tampa (TowerPro MG996R 360 deg rotação contínua em PB3/D11, Timer2 50 Hz):
- * 1500 us = parado; abre girando por SERVO_OPEN_TRAVEL_MS quando cooler >= 70%
- * (ou falha térmica); fecha quando cooler <= 55%, parando no fim de curso (door=0)
- * ou por timeout para nunca travar na madeira. */
-#define SERVO_START_COOLER_PCT  70.0f  /* abre tampa quando cooler >= 70% */
-#define SERVO_CLOSE_COOLER_PCT  55.0f  /* histerese: fecha quando cooler <= 55% */
+/* Servo da tampa (TowerPro MG996R 360 deg rotação contínua em PB3/D11, Timer2 50 Hz).
+ * Só o controle manual (dashboard ou encoder) e a segurança térmica movem a tampa.
+ * 1500 us = parado; a abertura é estimada pelo tempo de giro (SERVO_OPEN_TRAVEL_MS = 100%)
+ * e o fechamento termina no fim de curso (door = 0) ou por timeout, para nunca
+ * travar na madeira. */
+#define SERVO_PERIOD_MS         20U    /* tarefa do servo: 1 quadro de 50 Hz */
+#define SERVO_MANUAL_STEP_PCT   10U    /* passo do encoder na tela TAMPA */
 #define SERVO_STOP_US           1500U  /* ponto morto (parado) do MG996R 360 deg */
 #define SERVO_OPEN_US           1360U  /* gira devagar para abrir */
 #define SERVO_CLOSE_US          1640U  /* gira devagar para fechar */
-#define SERVO_OPEN_TRAVEL_MS    600U   /* tempo de abertura calibrável na caixa */
+#define SERVO_OPEN_TRAVEL_MS    600U   /* tempo de 0 a 100% de abertura (calibrável na caixa) */
 #define SERVO_CLOSE_TIMEOUT_MS  1200U  /* limite máximo fechando se fim de curso não atuar */
 
 /* Monitor do tacômetro (avaliado a cada 1 s) */

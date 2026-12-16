@@ -164,12 +164,13 @@ static void handleAtmegaFrame(String line) {
         return;
     }
 
-    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,warn,rpm,servo (17 campos)
-     * temp = LM35 (A0), warn = bit 0x08 cooler parado, rpm = tacômetro, servo = tampa % */
-    String f[18];
+    /* T,temp,sp,err,P,I,D,cooler,door,kp,ki,kd,sim,fault,warn,rpm,servo,servo_sp (18 campos)
+     * temp = LM35 (A0), warn = bit 0x08 cooler parado, rpm = tacômetro,
+     * servo = abertura estimada da tampa %, servo_sp = alvo do controle manual % */
+    String f[19];
     int n = 0;
-    splitCsv(line, f, 18, n);
-    if (n < 17) {
+    splitCsv(line, f, 19, n);
+    if (n < 18) {
         Serial.println("[ATMEGA] Frame T incompleto");
         return;
     }
@@ -194,6 +195,7 @@ static void handleAtmegaFrame(String line) {
     doc["warn"]     = f[14].toInt(); /* 0x08 cooler parado */
     doc["rpm"]      = f[15].toInt();
     doc["servo"]    = f[16].toInt();
+    doc["servo_sp"] = f[17].toInt();
     doc["rssi"]     = (WiFi.status() == WL_CONNECTED) ? WiFi.RSSI() : 0;
     doc["uptime_s"] = millis() / 1000UL;
 
@@ -261,6 +263,13 @@ static void onMqttMessage(char *topic, byte *payload, unsigned int length) {
     if (doc["door"].is<int>() || doc["door"].is<bool>()) {
         int v = doc["door"].as<int>() ? 1 : 0;
         sendToAtmega(String("SET,DOOR,") + String(v));
+    }
+    if (doc["servo"].is<int>() || doc["servo"].is<float>()) {
+        /* Controle manual da tampa: alvo 0..100% (o ATmega recusa durante falha térmica) */
+        int v = (int)lroundf(doc["servo"].as<float>());
+        if (v < 0) v = 0;
+        if (v > 100) v = 100;
+        sendToAtmega(String("SET,SERVO,") + String(v));
     }
     if (doc["reset_i"].as<bool>()) {
         sendToAtmega("RESET_I");

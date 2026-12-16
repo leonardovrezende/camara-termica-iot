@@ -291,6 +291,11 @@
       color: #fecaca;
     }
 
+    button:disabled, input:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
     button.active {
       background: rgba(56, 189, 248, 0.18);
       border-color: var(--accent);
@@ -395,7 +400,7 @@
     <div class="card">
       <div class="kpi-label">Tampa / Servo MG996R (50 Hz)</div>
       <div class="kpi-value num" id="kpiServo">-- %</div>
-      <div class="kpi-sub" id="kpiServoHint">Fechada · abre acima de 70% de cooler</div>
+      <div class="kpi-sub" id="kpiServoHint">Fechada · controle manual</div>
       <div class="bar-bg"><div class="bar-fill" id="barServo"></div></div>
     </div>
   </section>
@@ -477,6 +482,20 @@
           </div>
         </div>
 
+        <div style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
+          <div class="kpi-label" style="margin-bottom: 8px;">Tampa (servo) · controle manual</div>
+          <label class="field">
+            <span class="field-head"><span>Abertura desejada</span><code id="servoSliderVal">0 %</code></span>
+            <input type="range" id="inServo" min="0" max="100" step="10" value="0">
+          </label>
+          <div class="btn-row">
+            <button id="btnServoClose" title="Gira até o fim de curso fechar">Fechar</button>
+            <button class="primary" id="btnServoMove">Mover para 0 %</button>
+            <button id="btnServoOpen">Abrir 100 %</button>
+          </div>
+          <div class="kpi-sub" id="servoCtlHint" style="margin-top: 8px;">A tampa só se move por este controle ou pelo encoder (tela TAMPA). Em falha térmica, a segurança abre 100% e bloqueia o fechamento.</div>
+        </div>
+
         <div class="toast" id="toast"></div>
 
         <details>
@@ -504,6 +523,9 @@
     let currentSim = 0;
     let currentDoor = 0;
     const WARN_FAN_STALL = 8;
+    let currentFault = 0;
+    let servoTouchedAt = 0;          /* evita que a telemetria sobrescreva o controle enquanto o usuário mexe */
+    let servoSafetyLatched = false;  /* tampa aberta pela segurança e ainda não fechada à mão */
     let lastRxTime = 0;
 
     const $ = (id) => document.getElementById(id);
@@ -582,6 +604,57 @@
 
     function currentSimFlag(d) { return Number(d.sim || 0) === 1; }
 
+    /* ---------------- Tampa (servo 360°, controle manual) ---------------- */
+    function clampPct(v) { return Math.min(100, Math.max(0, Math.round(Number(v) || 0))); }
+
+    function updateServoLabels() {
+      const v = clampPct($("inServo").value);
+      $("servoSliderVal").textContent = `${v} %`;
+      $("btnServoMove").textContent = `Mover para ${v} %`;
+    }
+
+    function updateServo(d, fault) {
+      const pos = clampPct(d.servo);
+      const sp  = d.servo_sp === undefined ? pos : clampPct(d.servo_sp);
+      currentFault = fault;
+      if (fault !== 0) servoSafetyLatched = true;
+      else if (sp !== 100) servoSafetyLatched = false;
+
+      $("kpiServo").textContent = `${pos} %`;
+      $("barServo").style.width = `${pos}%`;
+      let hint;
+      if (fault !== 0)             hint = "Aberta pela segurança (falha térmica)";
+      else if (pos < sp)           hint = `Abrindo até ${sp}%`;
+      else if (pos > sp)           hint = sp === 0 ? "Fechando até o fim de curso" : `Fechando até ${sp}%`;
+      else if (servoSafetyLatched) hint = "Aberta pela segurança · feche manualmente";
+      else                         hint = sp === 0 ? "Fechada · controle manual" : `Aberta em ${sp}% · controle manual`;
+      $("kpiServoHint").textContent = hint;
+
+      const locked = fault !== 0;
+      $("inServo").disabled       = locked;
+      $("btnServoClose").disabled = locked;
+      $("btnServoMove").disabled  = locked;
+      $("servoCtlHint").textContent = locked
+        ? "Falha térmica ativa: a segurança mantém a tampa aberta em 100% e bloqueia o fechamento. Depois que a falha passar, a tampa continua aberta até você fechá-la."
+        : "A tampa só se move por este controle ou pelo encoder (tela TAMPA). Em falha térmica, a segurança abre 100% e bloqueia o fechamento.";
+      if (Date.now() - servoTouchedAt > 4000) {
+        $("inServo").value = sp;
+        updateServoLabels();
+      }
+    }
+
+    function sendServo(v) {
+      v = clampPct(v);
+      if (currentFault !== 0 && v < 100) {
+        toast("Falha térmica ativa: a segurança mantém a tampa aberta.", true);
+        return;
+      }
+      servoTouchedAt = Date.now();
+      $("inServo").value = v;
+      updateServoLabels();
+      sendCmd({ servo: v }, v === 0 ? "Fechando a tampa até o fim de curso." : `Tampa: alvo ${v}%.`);
+    }
+
     /* ---------------- Telemetria ---------------- */
     function onTelemetry(d) {
       lastRxTime = Date.now();
@@ -615,16 +688,7 @@
       }
       $("barCooler").style.width = `${Math.min(100, Math.max(0, d.cooler))}%`;
 
-      const servoPct = Math.min(100, Math.max(0, Number(d.servo || 0)));
-      $("kpiServo").textContent = `${servoPct} %`;
-      $("barServo").style.width = `${servoPct}%`;
-      if (fault !== 0) {
-        $("kpiServoHint").textContent = "Exaustão de emergência (segurança)";
-      } else if (servoPct > 0) {
-        $("kpiServoHint").textContent = "Exaustão proporcional (cooler > 70%)";
-      } else {
-        $("kpiServoHint").textContent = "Fechada (cooler < 70% · lâmpada fora da malha)";
-      }
+      updateServo(d, fault);
 
 
       $("termP").textContent = `${Number(d.p) >= 0 ? "+" : ""}${Number(d.p).toFixed(2)}`;
@@ -744,6 +808,11 @@
       const next = currentDoor ? 0 : 1;
       sendCmd({ door: next }, next ? "Porta simulada: ABERTA." : "Porta simulada: FECHADA.");
     });
+
+    $("inServo").addEventListener("input", () => { servoTouchedAt = Date.now(); updateServoLabels(); });
+    $("btnServoMove").addEventListener("click", () => sendServo($("inServo").value));
+    $("btnServoClose").addEventListener("click", () => sendServo(0));
+    $("btnServoOpen").addEventListener("click", () => sendServo(100));
 
     $("btnReconnect").addEventListener("click", connectMqtt);
 

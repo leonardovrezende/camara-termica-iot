@@ -56,96 +56,82 @@ float safety_cooler_cmd(safety_fault_t fault, float pid_out_pct) {
     return pid_out_pct;
 }
 
-float safety_servo_cmd(safety_fault_t fault, float cooler_pct) {
-    if (fault != SAFETY_OK) {
-        return 100.0f;
-    }
-    if (cooler_pct <= SERVO_START_COOLER_PCT) {
-        return 0.0f;
-    }
-    if (cooler_pct >= 100.0f) {
-        return 100.0f;
-    }
-    return (cooler_pct - SERVO_START_COOLER_PCT) * 100.0f / (100.0f - SERVO_START_COOLER_PCT);
-}
-
 void servo360_init(servo360_ctrl_t *c) {
-    c->phase       = SERVO360_CLOSED;
-    c->elapsed_ms  = 0U;
+    c->phase       = SERVO360_STOPPED;
+    c->pos_ms      = 0U;
+    c->closing_ms  = 0U;
     c->pulse_us    = SERVO_STOP_US;
+    c->target_pct  = 0U;
     c->opening_pct = 0U;
+    c->close_req   = false;
 }
 
-uint16_t servo360_step(servo360_ctrl_t *c, safety_fault_t fault,
-                       float cooler_pct, bool door_open, uint16_t dt_ms) {
-    bool want_open  = (fault != SAFETY_OK) || (cooler_pct >= SERVO_START_COOLER_PCT);
-    bool want_close = (fault == SAFETY_OK) && (cooler_pct <= SERVO_CLOSE_COOLER_PCT);
+bool servo360_set_target(servo360_ctrl_t *c, safety_fault_t fault, int16_t target_pct) {
+    if (target_pct < 0) target_pct = 0;
+    if (target_pct > 100) target_pct = 100;
+    if (fault != SAFETY_OK && target_pct < 100) {
+        return false;  /* a segurança mantém a tampa aberta */
+    }
+    c->target_pct = (uint8_t)target_pct;
+    c->close_req  = (target_pct == 0);
+    return true;
+}
 
-    switch (c->phase) {
-        case SERVO360_CLOSED:
-            c->opening_pct = 0U;
-            if (want_open) {
-                c->phase      = SERVO360_OPENING;
-                c->elapsed_ms = 0U;
-                c->pulse_us   = SERVO_OPEN_US;
-            } else {
-                c->pulse_us = SERVO_STOP_US;
-            }
-            break;
-
-        case SERVO360_OPENING:
-            if (want_close) {
-                c->phase      = SERVO360_CLOSING;
-                c->elapsed_ms = 0U;
-                c->pulse_us   = SERVO_CLOSE_US;
-                break;
-            }
-            if ((uint32_t)c->elapsed_ms + dt_ms >= SERVO_OPEN_TRAVEL_MS) {
-                c->phase       = SERVO360_OPEN;
-                c->elapsed_ms  = 0U;
-                c->pulse_us    = SERVO_STOP_US;
-                c->opening_pct = 100U;
-            } else {
-                c->elapsed_ms  = (uint16_t)(c->elapsed_ms + dt_ms);
-                c->pulse_us    = SERVO_OPEN_US;
-                c->opening_pct = (uint8_t)(((uint32_t)c->elapsed_ms * 100UL) / SERVO_OPEN_TRAVEL_MS);
-            }
-            break;
-
-        case SERVO360_OPEN:
-            c->opening_pct = 100U;
-            if (want_close) {
-                c->phase      = SERVO360_CLOSING;
-                c->elapsed_ms = 0U;
-                c->pulse_us   = SERVO_CLOSE_US;
-            } else {
-                c->pulse_us = SERVO_STOP_US;
-            }
-            break;
-
-        case SERVO360_CLOSING:
-            if (want_open) {
-                c->phase      = SERVO360_OPENING;
-                c->elapsed_ms = 0U;
-                c->pulse_us   = SERVO_OPEN_US;
-                break;
-            }
-            if (!door_open || ((uint32_t)c->elapsed_ms + dt_ms >= SERVO_CLOSE_TIMEOUT_MS)) {
-                c->phase       = SERVO360_CLOSED;
-                c->elapsed_ms  = 0U;
-                c->pulse_us    = SERVO_STOP_US;
-                c->opening_pct = 0U;
-            } else {
-                c->elapsed_ms = (uint16_t)(c->elapsed_ms + dt_ms);
-                c->pulse_us   = SERVO_CLOSE_US;
-                if (c->elapsed_ms >= SERVO_OPEN_TRAVEL_MS) {
-                    c->opening_pct = 0U;
-                } else {
-                    c->opening_pct = (uint8_t)(100U - (((uint32_t)c->elapsed_ms * 100UL) / SERVO_OPEN_TRAVEL_MS));
-                }
-            }
-            break;
+uint16_t servo360_step(servo360_ctrl_t *c, safety_fault_t fault, bool lid_open, uint16_t dt_ms) {
+    /* 1. Integra o giro do intervalo anterior na estimativa de abertura */
+    if (c->phase == SERVO360_OPENING) {
+        uint32_t pos = (uint32_t)c->pos_ms + dt_ms;
+        c->pos_ms = (pos > SERVO_OPEN_TRAVEL_MS) ? SERVO_OPEN_TRAVEL_MS : (uint16_t)pos;
+    } else if (c->phase == SERVO360_CLOSING) {
+        c->pos_ms = (c->pos_ms > dt_ms) ? (uint16_t)(c->pos_ms - dt_ms) : 0U;
+        uint32_t closing = (uint32_t)c->closing_ms + dt_ms;
+        c->closing_ms = (closing > 0xFFFFUL) ? 0xFFFFU : (uint16_t)closing;
+        if (!lid_open) {
+            c->pos_ms = 0U;  /* fim de curso: tampa fechada é a referência de zero */
+        }
     }
 
+    /* 2. Segurança térmica: abre 100% e mantém o alvo até um comando manual depois da falha */
+    if (fault != SAFETY_OK) {
+        c->target_pct = 100U;
+        c->close_req  = false;
+    }
+    uint16_t target_ms = (uint16_t)(((uint32_t)c->target_pct * SERVO_OPEN_TRAVEL_MS) / 100UL);
+
+    /* 3. Fechamento total: gira até o fim de curso, limitado pelo timeout. Sem pedido de
+     *    fechar e com a estimativa em 0, nunca gira (ex.: tampa aberta à mão). */
+    bool full_close = false;
+    if (target_ms == 0U && lid_open) {
+        if (c->phase == SERVO360_CLOSING) {
+            full_close = (c->closing_ms < SERVO_CLOSE_TIMEOUT_MS);
+        } else {
+            full_close = (c->pos_ms > 0U) || c->close_req;
+        }
+    }
+    c->close_req = false;
+
+    /* 4. Próximo intervalo: abre, fecha ou para. Diferenças de até meio passo contam como
+     *    alvo atingido (evita oscilar em alvos fora da resolução de dt_ms). */
+    int32_t diff = (int32_t)target_ms - (int32_t)c->pos_ms;
+    int32_t half = (int32_t)(dt_ms / 2U);
+    servo360_phase_t next;
+    if (full_close || diff < -half) {
+        next = SERVO360_CLOSING;
+    } else if (diff > half) {
+        next = SERVO360_OPENING;
+    } else {
+        c->pos_ms = target_ms;
+        next = SERVO360_STOPPED;
+    }
+
+    if (next != SERVO360_CLOSING || c->phase != SERVO360_CLOSING) {
+        c->closing_ms = 0U;
+    }
+    c->phase    = next;
+    c->pulse_us = (next == SERVO360_OPENING) ? SERVO_OPEN_US
+                : (next == SERVO360_CLOSING) ? SERVO_CLOSE_US
+                : SERVO_STOP_US;
+    c->opening_pct = (uint8_t)(((uint32_t)c->pos_ms * 100UL + SERVO_OPEN_TRAVEL_MS / 2U) /
+                               SERVO_OPEN_TRAVEL_MS);
     return c->pulse_us;
 }
