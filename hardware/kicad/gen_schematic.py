@@ -502,7 +502,7 @@ for pnum, net in RIGHT_NETS:
 note("Timer0: 1ms | Timer1: Fan 25kHz (D10) | Timer2: Servo 50Hz (D11) | I2C: A4/A5 | Livres: D5-D8, D12, D13, A2, A3", 144.78, 187.96, 1.02)
 
 
-# -------------------- BLOCO 4: GATEWAY ESP32 + DIVISOR UART 1k/2k --------------------
+# -------------------- BLOCO 4: GATEWAY ESP32 + DIVISOR UART 1k/2.2k --------------------
 box(269.24, 15.24, 403.86, 86.36, "4. GATEWAY IOT — ESP32 + DIVISOR UART (5V -> 3,3V)")
 
 esp = add_symbol("Camara:NodeMCU_ESP-32S", "U3", "NodeMCU_ESP-32S", 363.22, 48.26,
@@ -514,10 +514,10 @@ p_eg = (esp["2"][0], esp["2"][1] + 5.08)
 wire(esp["2"], p_eg)
 add_power("GND", p_eg[0], p_eg[1])
 
-# Divisor 1k (R3) / 2k (R4): UART_TX_D1 -> R3 -> nó 3,3V -> P16/RX2, e nó -> R4 -> GND
+# Divisor 1k (R3) / 2.2k (R4): UART_TX_D1 -> R3 -> nó 3,3V -> P16/RX2, e nó -> R4 -> GND
 r3 = add_symbol("Device:R", "R3", "1k", 312.42, esp["3"][1], rot=90,
                 ref_off=(0, -3.81), val_off=(0, 3.81), desc="Divisor UART 5V -> 3.3V (serie)")
-r4 = add_symbol("Device:R", "R4", "2k", 332.74, esp["3"][1] + 12.70, rot=0,
+r4 = add_symbol("Device:R", "R4", "2.2k", 332.74, esp["3"][1] + 12.70, rot=0,
                 ref_off=(3.81, -1.27), val_off=(3.81, 1.27), desc="Divisor UART 5V -> 3.3V (para GND)")
 
 p_r3_left = r3["1"] if r3["1"][0] < r3["2"][0] else r3["2"]

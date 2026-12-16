@@ -11,15 +11,14 @@
 
 static uint8_t  g_cooler_pct = 0U;
 static uint8_t  g_servo_pct  = 0U;
-static volatile uint16_t g_tach_pulses       = 0U;
-static uint8_t  g_tach_state                 = 1U;
-static uint8_t  g_tach_prev                  = 1U;
-static volatile uint16_t g_servo_pulse_ticks = (SERVO_CLOSED_US / SERVO_TICK_US);
+static volatile uint16_t g_tach_pulses     = 0U;
+static volatile uint8_t  g_tach_holdoff_ms = 0U;
+static volatile uint16_t g_servo_pulse_ticks = (SERVO_STOP_US / SERVO_TICK_US);
 
 /* Estado interno da máquina de pulsos do Timer2 (acessado só na ISR) */
 static uint8_t  g_servo_high = 0U;
 static uint16_t g_servo_rem  = 0U;
-static uint16_t g_servo_latched_pulse = (SERVO_CLOSED_US / SERVO_TICK_US);
+static uint16_t g_servo_latched_pulse = (SERVO_STOP_US / SERVO_TICK_US);
 
 /* Divide 'rem' em passos <= 250 ticks mantendo cada passo >= 125 ticks (500 us),
  * impedindo intervalos curtos demais para o atendimento da ISR. */
@@ -45,18 +44,19 @@ void actuators_init(void) {
     TCCR1A = (1U << COM1B1) | (1U << WGM11) | (1U << WGM10);
     TCCR1B = (1U << WGM13)  | (1U << CS10);
 
-    /* PB1 (D9) = tacômetro (coletor aberto) via 1k em série, com pull-up interno.
-     * Amostrado a 1 kHz em actuators_poll_tach_1ms() com filtro de 2 ms para
-     * rejeitar acoplamento do PWM de 25 kHz no cabo trançado. */
-    DDRB  &= (uint8_t)~(1U << PB1);
-    PORTB |= (1U << PB1);
-    g_tach_state = 1U;
-    g_tach_prev  = 1U;
+    /* PB1 (D9) = tacômetro (coletor aberto, 2 pulsos/volta) via 1k em série,
+     * com pull-up interno e interrupção PCINT1 + holdoff de 2 ms (rejeita bounce
+     * e capta pulsos curtos do Delta 80 mm até 15.000 rpm). */
+    DDRB   &= (uint8_t)~(1U << PB1);
+    PORTB  |= (1U << PB1);
+    g_tach_holdoff_ms = 0U;
+    PCMSK0 |= (1U << PCINT1);
+    PCICR  |= (1U << PCIE0);
 
-    /* PB3 (D11) = PWM 50 Hz do servo MG996R gerado pelo Timer2 em CTC (4 us/tick). */
+    /* PB3 (D11) = PWM 50 Hz do servo MG996R 360 deg gerado pelo Timer2 em CTC (4 us/tick). */
     DDRB  |= (1U << PB3);
     PORTB &= (uint8_t)~(1U << PB3);
-    actuators_set_servo_pct(0.0f);
+    actuators_set_servo_us(SERVO_STOP_US, 0U);
 
     g_servo_high = 0U;
     g_servo_rem  = 0U;
@@ -91,15 +91,12 @@ void actuators_set_cooler_pct(float pct) {
 
 uint8_t actuators_get_cooler_pct(void) { return g_cooler_pct; }
 
-void actuators_set_servo_pct(float pct) {
-    if (pct < 0.0f) pct = 0.0f;
-    if (pct > 100.0f) pct = 100.0f;
+void actuators_set_servo_us(uint16_t pulse_us, uint8_t opening_pct) {
+    if (pulse_us < 1000U) pulse_us = 1000U;
+    if (pulse_us > 2000U) pulse_us = 2000U;
+    if (opening_pct > 100U) opening_pct = 100U;
 
-    uint8_t cmd_pct = (uint8_t)(pct + 0.5f);
-    g_servo_pct = cmd_pct;
-
-    uint16_t pulse_us = (uint16_t)(SERVO_CLOSED_US +
-                        ((uint32_t)cmd_pct * (SERVO_OPEN_US - SERVO_CLOSED_US)) / 100UL);
+    g_servo_pct = opening_pct;
     uint16_t ticks = pulse_us / SERVO_TICK_US;
 
     uint8_t sreg = SREG;
@@ -111,14 +108,16 @@ void actuators_set_servo_pct(float pct) {
 uint8_t actuators_get_servo_pct(void) { return g_servo_pct; }
 
 void actuators_poll_tach_1ms(void) {
-    uint8_t cur = (PINB & (1U << PB1)) ? 1U : 0U;
-    if (cur == g_tach_prev && cur != g_tach_state) {
-        g_tach_state = cur;
-        if (cur == 0U) {
-            g_tach_pulses++;
-        }
+    if (g_tach_holdoff_ms > 0U) {
+        g_tach_holdoff_ms--;
     }
-    g_tach_prev = cur;
+}
+
+ISR(PCINT0_vect) {
+    if ((PINB & (1U << PB1)) == 0U && g_tach_holdoff_ms == 0U) {
+        g_tach_pulses++;
+        g_tach_holdoff_ms = 2U;
+    }
 }
 
 uint16_t actuators_take_tach_pulses(void) {

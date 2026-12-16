@@ -68,3 +68,84 @@ float safety_servo_cmd(safety_fault_t fault, float cooler_pct) {
     }
     return (cooler_pct - SERVO_START_COOLER_PCT) * 100.0f / (100.0f - SERVO_START_COOLER_PCT);
 }
+
+void servo360_init(servo360_ctrl_t *c) {
+    c->phase       = SERVO360_CLOSED;
+    c->elapsed_ms  = 0U;
+    c->pulse_us    = SERVO_STOP_US;
+    c->opening_pct = 0U;
+}
+
+uint16_t servo360_step(servo360_ctrl_t *c, safety_fault_t fault,
+                       float cooler_pct, bool door_open, uint16_t dt_ms) {
+    bool want_open  = (fault != SAFETY_OK) || (cooler_pct >= SERVO_START_COOLER_PCT);
+    bool want_close = (fault == SAFETY_OK) && (cooler_pct <= SERVO_CLOSE_COOLER_PCT);
+
+    switch (c->phase) {
+        case SERVO360_CLOSED:
+            c->opening_pct = 0U;
+            if (want_open) {
+                c->phase      = SERVO360_OPENING;
+                c->elapsed_ms = 0U;
+                c->pulse_us   = SERVO_OPEN_US;
+            } else {
+                c->pulse_us = SERVO_STOP_US;
+            }
+            break;
+
+        case SERVO360_OPENING:
+            if (want_close) {
+                c->phase      = SERVO360_CLOSING;
+                c->elapsed_ms = 0U;
+                c->pulse_us   = SERVO_CLOSE_US;
+                break;
+            }
+            if ((uint32_t)c->elapsed_ms + dt_ms >= SERVO_OPEN_TRAVEL_MS) {
+                c->phase       = SERVO360_OPEN;
+                c->elapsed_ms  = 0U;
+                c->pulse_us    = SERVO_STOP_US;
+                c->opening_pct = 100U;
+            } else {
+                c->elapsed_ms  = (uint16_t)(c->elapsed_ms + dt_ms);
+                c->pulse_us    = SERVO_OPEN_US;
+                c->opening_pct = (uint8_t)(((uint32_t)c->elapsed_ms * 100UL) / SERVO_OPEN_TRAVEL_MS);
+            }
+            break;
+
+        case SERVO360_OPEN:
+            c->opening_pct = 100U;
+            if (want_close) {
+                c->phase      = SERVO360_CLOSING;
+                c->elapsed_ms = 0U;
+                c->pulse_us   = SERVO_CLOSE_US;
+            } else {
+                c->pulse_us = SERVO_STOP_US;
+            }
+            break;
+
+        case SERVO360_CLOSING:
+            if (want_open) {
+                c->phase      = SERVO360_OPENING;
+                c->elapsed_ms = 0U;
+                c->pulse_us   = SERVO_OPEN_US;
+                break;
+            }
+            if (!door_open || ((uint32_t)c->elapsed_ms + dt_ms >= SERVO_CLOSE_TIMEOUT_MS)) {
+                c->phase       = SERVO360_CLOSED;
+                c->elapsed_ms  = 0U;
+                c->pulse_us    = SERVO_STOP_US;
+                c->opening_pct = 0U;
+            } else {
+                c->elapsed_ms = (uint16_t)(c->elapsed_ms + dt_ms);
+                c->pulse_us   = SERVO_CLOSE_US;
+                if (c->elapsed_ms >= SERVO_OPEN_TRAVEL_MS) {
+                    c->opening_pct = 0U;
+                } else {
+                    c->opening_pct = (uint8_t)(100U - (((uint32_t)c->elapsed_ms * 100UL) / SERVO_OPEN_TRAVEL_MS));
+                }
+            }
+            break;
+    }
+
+    return c->pulse_us;
+}

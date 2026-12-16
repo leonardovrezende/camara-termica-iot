@@ -30,4 +30,25 @@ float safety_cooler_cmd(safety_fault_t fault, float pid_out_pct);
  * e abre 100% em qualquer falha térmica (exaustão de emergência). */
 float safety_servo_cmd(safety_fault_t fault, float cooler_pct);
 
+/* Controlador de servo 360 deg (rotação contínua, parado em SERVO_STOP_US):
+ * abre por tempo fixo com cooler >= 70% (ou falha térmica) e fecha até o fim
+ * de curso (door_open == false) ou timeout quando cooler <= 55%. */
+typedef enum {
+    SERVO360_CLOSED  = 0,
+    SERVO360_OPENING = 1,
+    SERVO360_OPEN    = 2,
+    SERVO360_CLOSING = 3
+} servo360_phase_t;
+
+typedef struct {
+    servo360_phase_t phase;
+    uint16_t         elapsed_ms;
+    uint16_t         pulse_us;
+    uint8_t          opening_pct;
+} servo360_ctrl_t;
+
+void     servo360_init(servo360_ctrl_t *c);
+uint16_t servo360_step(servo360_ctrl_t *c, safety_fault_t fault,
+                       float cooler_pct, bool door_open, uint16_t dt_ms);
+
 #endif /* SAFETY_H */

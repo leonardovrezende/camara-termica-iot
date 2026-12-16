@@ -42,6 +42,10 @@ static void twi_init(void) {
 
 static void twi_stop(void) {
     TWCR = (1U << TWINT) | (1U << TWEN) | (1U << TWSTO);
+    uint16_t n = TWI_TIMEOUT_LOOPS;
+    while ((TWCR & (1U << TWSTO)) != 0U) {
+        if (--n == 0U) break;
+    }
 }
 
 static bool twi_start_write(uint8_t addr7) {
@@ -81,6 +85,7 @@ static bool pcf_probe(uint8_t addr7) {
 
 static void lcd_write_nibble(uint8_t nib, uint8_t rs_mask) {
     uint8_t base = (uint8_t)(((nib & 0x0FU) << 4) | PCF_BL | rs_mask);
+    (void)pcf_write(base);
     (void)pcf_write((uint8_t)(base | PCF_E));
     _delay_us(1);
     (void)pcf_write(base);
@@ -94,18 +99,31 @@ static void lcd_send_byte(uint8_t value, uint8_t is_data) {
     lcd_write_nibble(value & 0x0FU, rs);
 }
 
+uint8_t lcd_get_addr(void) {
+    return g_lcd_present ? g_i2c_addr : 0U;
+}
+
 void lcd_init(void) {
     twi_init();
     _delay_ms(50);
 
-    if (pcf_probe(0x27U)) {
-        g_i2c_addr    = 0x27U;
-        g_lcd_present = true;
-    } else if (pcf_probe(0x3FU)) {
-        g_i2c_addr    = 0x3FU;
-        g_lcd_present = true;
-    } else {
-        g_lcd_present = false;
+    g_lcd_present = false;
+    g_i2c_addr    = 0U;
+
+    /* Tenta 0x27 e 0x3F primeiro; se não responderem, varre toda a faixa PCF8574/A */
+    static const uint8_t addrs[] = {
+        0x27U, 0x3FU,
+        0x20U, 0x21U, 0x22U, 0x23U, 0x24U, 0x25U, 0x26U,
+        0x38U, 0x39U, 0x3AU, 0x3BU, 0x3CU, 0x3DU, 0x3EU
+    };
+    for (uint8_t i = 0U; i < (uint8_t)(sizeof(addrs) / sizeof(addrs[0])); i++) {
+        if (pcf_probe(addrs[i])) {
+            g_i2c_addr    = addrs[i];
+            g_lcd_present = true;
+            break;
+        }
+    }
+    if (!g_lcd_present) {
         memset(g_cache, 0, sizeof(g_cache));
         return;
     }

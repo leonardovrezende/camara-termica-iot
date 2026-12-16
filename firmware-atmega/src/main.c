@@ -23,8 +23,9 @@
 static pid_ctrl_t     g_pid;
 static menu_state_t   g_menu;
 static plant_sim_t    g_sim;
-static safety_state_t g_safety;
-static fan_monitor_t  g_fan;
+static safety_state_t  g_safety;
+static servo360_ctrl_t g_servo;
+static fan_monitor_t   g_fan;
 
 static float    g_temp_c       = 25.0f;  /* LM35 (A0) ou planta simulada */
 static uint16_t g_fan_rpm      = 0U;     /* tacômetro do cooler, atualizado a cada 1 s */
@@ -103,7 +104,8 @@ static void task_control(void) {
 
     float cooler_cmd = safety_cooler_cmd(fault, out_pct);
     actuators_set_cooler_pct(cooler_cmd);
-    actuators_set_servo_pct(safety_servo_cmd(fault, cooler_cmd));
+    uint16_t servo_us = servo360_step(&g_servo, fault, cooler_cmd, g_door_open, PID_PERIOD_MS);
+    actuators_set_servo_us(servo_us, g_servo.opening_pct);
 }
 
 /* Tarefa 200 ms (5 Hz): atualização do LCD 16x2 (com cache anti-flicker) */
@@ -281,6 +283,7 @@ int main(void) {
 
     plant_sim_init(&g_sim, 25.0f);
     safety_init(&g_safety);
+    servo360_init(&g_servo);
     fan_monitor_init(&g_fan);
     menu_init(&g_menu);
 
@@ -297,6 +300,16 @@ int main(void) {
     char boot_msg[48];
     proto_format_ack(boot_msg, (uint8_t)sizeof(boot_msg),
                      (reset_cause & (1U << WDRF)) ? "BOOT_WDT" : "BOOT_OK");
+    uart_puts(boot_msg);
+
+    uint8_t lcd_addr = lcd_get_addr();
+    if (lcd_addr != 0U) {
+        static const char hex[] = "0123456789ABCDEF";
+        char lcd_tag[7] = { 'L', 'C', 'D', '_', hex[lcd_addr >> 4], hex[lcd_addr & 0x0FU], '\0' };
+        proto_format_ack(boot_msg, (uint8_t)sizeof(boot_msg), lcd_tag);
+    } else {
+        proto_format_ack(boot_msg, (uint8_t)sizeof(boot_msg), "LCD_NONE");
+    }
     uart_puts(boot_msg);
 
     /* 4. Loop cooperativo principal. O pior caso de uma volta (gravação de EEPROM

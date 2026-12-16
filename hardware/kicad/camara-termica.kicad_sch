@@ -4696,7 +4696,7 @@
 		(dnp no)
 		(uuid "b1b86aa1-6cd5-5707-aa3f-da34b25291b0")
 		(property "Reference" "R4" (at 336.55 57.15 0) (effects (font (size 1.27 1.27))))
-		(property "Value" "2k" (at 336.55 59.69 0) (effects (font (size 1.27 1.27))))
+		(property "Value" "2.2k" (at 336.55 59.69 0) (effects (font (size 1.27 1.27))))
 		(property "Footprint" "" (at 332.74 58.42 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Datasheet" "" (at 332.74 58.42 0) (effects (font (size 1.27 1.27)) (hide yes)))
 		(property "Description" "Divisor UART 5V -> 3.3V (para GND)" (at 332.74 58.42 0) (effects (font (size 1.27 1.27)) (hide yes)))

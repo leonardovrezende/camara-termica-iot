@@ -86,11 +86,17 @@
 #define COOLER_MIN_RUN_PCT  20U
 #define COOLER_PWM_TOP      320U   /* 16 MHz / (2 x 320) = 25 kHz */
 
-/* Servo da tampa (TowerPro MG996R em PB3/D11, Timer2 50 Hz, K1 CH2 6,0 V):
- * empurra a tampa por baixo (gravidade fecha); ajustar CLOSED/OPEN na maquete. */
-#define SERVO_START_COOLER_PCT  70.0f  /* abre proporcionalmente quando cooler > 70% */
-#define SERVO_CLOSED_US         1000U  /* pulso fechado (~0 deg) */
-#define SERVO_OPEN_US           1600U  /* pulso aberto (~55 deg no braço) */
+/* Servo da tampa (TowerPro MG996R 360 deg rotação contínua em PB3/D11, Timer2 50 Hz):
+ * 1500 us = parado; abre girando por SERVO_OPEN_TRAVEL_MS quando cooler >= 70%
+ * (ou falha térmica); fecha quando cooler <= 55%, parando no fim de curso (door=0)
+ * ou por timeout para nunca travar na madeira. */
+#define SERVO_START_COOLER_PCT  70.0f  /* abre tampa quando cooler >= 70% */
+#define SERVO_CLOSE_COOLER_PCT  55.0f  /* histerese: fecha quando cooler <= 55% */
+#define SERVO_STOP_US           1500U  /* ponto morto (parado) do MG996R 360 deg */
+#define SERVO_OPEN_US           1360U  /* gira devagar para abrir */
+#define SERVO_CLOSE_US          1640U  /* gira devagar para fechar */
+#define SERVO_OPEN_TRAVEL_MS    600U   /* tempo de abertura calibrável na caixa */
+#define SERVO_CLOSE_TIMEOUT_MS  1200U  /* limite máximo fechando se fim de curso não atuar */
 
 /* Monitor do tacômetro (avaliado a cada 1 s) */
 #define FAN_PERIOD_MS          1000U

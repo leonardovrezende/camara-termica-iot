@@ -24,9 +24,9 @@ Controlador PID em C11 bare metal no ATmega328P para controle térmico de uma c�
 
 | Timer | Modo | Frequência | Uso |
 |---|---|---|---|
-| Timer0 | CTC (`OCR0A = 249`, prescaler 64) | 1000 Hz (1 ms) | Tick do escalonador e amostragem filtrada do tacômetro (`D9`) |
+| Timer0 | CTC (`OCR0A = 249`, prescaler 64) | 1000 Hz (1 ms) | Tick do escalonador e holdoff de 2 ms do tacômetro (`D9`) |
 | Timer1 | Phase-Correct PWM modo 11 (`OCR1A = 320`, prescaler 1) | 25 kHz | `OC1B` (`D10`): sinal PWM do cooler 4 fios |
-| Timer2 | CTC (`4 us/tick`, prescaler 64) | 50 Hz (20 ms) | `PB3` (`D11`): pulso de 1000 a 1600 us do servo MG996R |
+| Timer2 | CTC (`4 us/tick`, prescaler 64) | 50 Hz (20 ms) | `PB3` (`D11`): pulso de 1500 us (parado), 1360 us (abre) e 1640 us (fecha) do servo MG996R 360° |
 
 ## 2. Mapa de pinos (12 de 20 pinos do Uno)
 
@@ -37,13 +37,13 @@ Pinos livres: `D5`, `D6`, `D7`, `D8`, `D12`, `D13`, `A2` e `A3`.
 | Pino Uno | AVR | Função | Observação elétrica |
 |---|---|---|---|
 | `D0` | `PD0` | UART RX | Recebe `P17` (TX2) do ESP32. Desconectar durante upload USB do Uno |
-| `D1` | `PD1` | UART TX | Divisor `1 kΩ / 2 kΩ` antes de entrar em `P16` (RX2) do ESP32 |
+| `D1` | `PD1` | UART TX | Divisor `1 kΩ / 2,2 kΩ` antes de entrar em `P16` (RX2) do ESP32 |
 | `D2` | `PD2` | Encoder CLK (`INT0`) | `INPUT_PULLUP`, quadratura por interrupção |
 | `D3` | `PD3` | Encoder DT (`INT1`) | `INPUT_PULLUP`, quadratura por interrupção |
 | `D4` | `PD4` | Encoder SW | `INPUT_PULLUP` (clique curto edita/avança; segurar 0,8 s salva na EEPROM) |
-| `D9` | `PB1` | Tacômetro do cooler | Via `1 kΩ`, amostragem filtrada a 1 kHz (rejeita ruído de 25 kHz), 2 pulsos/volta |
+| `D9` | `PB1` | Tacômetro do cooler | Via `1 kΩ`, interrupção `PCINT1` com holdoff de 2 ms, 2 pulsos/volta |
 | `D10` | `PB2` | PWM do cooler | `OC1B` a 25 kHz, via `2x100 Ω` em série |
-| `D11` | `PB3` | PWM do servo MG996R | 50 Hz por Timer2, via `330 Ω` |
+| `D11` | `PB3` | PWM do servo MG996R 360° | 50 Hz por Timer2 (`1500 us` parado), via `330 Ω` |
 | `A0` | `PC0` | LM35 (`Vout`) | `ADC0` com referência interna `1,1 V` (0 a 110 °C), pull-down de `100 kΩ` e GND dedicado ao 2º pino GND do Uno |
 | `A1` | `PC1` | Fim de curso `KW4-3Z-3` | `INPUT_PULLUP`; ligar `COM` ao GND e `NC` a `A1` (`LOW` = tampa aberta) |
 | `A4` | `PC4` | LCD I2C SDA | TWI bare metal a 100 kHz, autodetecção `0x27`/`0x3F` |
@@ -53,7 +53,7 @@ Pinos livres: `D5`, `D6`, `D7`, `D8`, `D12`, `D13`, `A2` e `A3`.
 
 | Pino ESP32 | Função |
 |---|---|
-| `P16` (GPIO16, RX2) | Recebe TX do Uno após o divisor `1 kΩ / 2 kΩ` (3,3 V) |
+| `P16` (GPIO16, RX2) | Recebe TX do Uno após o divisor `1 kΩ / 2,2 kΩ` (3,3–3,4 V) |
 | `P17` (GPIO17, TX2) | Envia direto para `D0` (RX) do Uno |
 | `TX` / `RX` | UART0 da USB (não ligar ao Uno) |
 | `5V` | Alimentação 5,0 V pelo trilho inferior da protoboard (a placa não tem pino `VIN`) |
@@ -65,7 +65,7 @@ Pinos livres: `D5`, `D6`, `D7`, `D8`, `D12`, `D13`, `A2` e `A3`.
 1. Potência direta nos atuadores: `+12,0 V / 0,8 A` (cooler Delta 80 mm) e `+6,0 V / 2,5 A` (servo MG996R) saem direto da fonte para cada atuador, sem passar pela protoboard. O trilho superior da protoboard fica vazio.
 2. Estrela de GND: una os três bornes pretos `−` na saída da fonte (na fonte do PET, não use os bornes amarelos `GND`, que são terra de chassi). O `GND` do LM35 vai sozinho ao 2º pino `GND` do Uno.
 3. Proteção USB: desligue ou desconecte os `5,0 V` da fonte antes de plugar o cabo USB no Uno ou no ESP32.
-4. Divisor na UART: nunca ligue `D1` (5 V) direto em `P16` (3,3 V) do ESP32; passe sempre por `1 kΩ / 2 kΩ`.
+4. Divisor na UART: nunca ligue `D1` (5 V) direto em `P16` (3,3 V) do ESP32; passe sempre por `1 kΩ / 2,2 kΩ`.
 5. Lâmpada halógena isolada: no laboratório, os 4 canais de 0 a 30 V em série (Keithley 2 e 3) alimentam a lâmpada sem compartilhar GND com as placas.
 6. Proteção térmica no firmware: com falha do LM35 (abaixo de 5 °C ou acima de 105 °C por 300 ms) ou sobretemperatura (75 °C ou mais), o ATmega força o cooler a 100% e abre a tampa pelo servo a 100%.
 
@@ -130,7 +130,7 @@ T,<temp>,<sp>,<err>,<P>,<I>,<D>,<cooler%>,<door>,<kp>,<ki>,<kd>,<sim>,<fault>,<w
 
 - `temp`: leitura do LM35 em `A0` (`-99.00` em caso de falha de sensor).
 - `cooler%`: comando PWM do cooler (0 a 100%).
-- `servo%`: abertura comandada da tampa (0% até 70% de cooler; proporcional de 70% a 100%; 100% em falha térmica).
+- `servo%`: estado de abertura da tampa pelo servo 360° (abre quando `cooler >= 70%` ou falha térmica; fecha quando `cooler <= 55%` parando no fim de curso `door = 0` ou por timeout).
 - `door`: `1` quando a tampa está aberta (`A1 = LOW`), `0` fechada.
 - `fault`: `0` normal, `1` falha do LM35, `2` sobretemperatura (>= 75 °C, libera em <= 70 °C).
 - `warn`: bit `8` indica cooler parado (comandado >= 30% e < 300 rpm por 3 s).

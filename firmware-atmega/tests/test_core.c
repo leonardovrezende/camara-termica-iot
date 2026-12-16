@@ -314,6 +314,58 @@ static void test_safety_servo_command(void) {
     assert(nearf(safety_servo_cmd(SAFETY_OVERTEMP, 0.0f), 100.0f, 0.001f));
 }
 
+static void test_servo360_control(void) {
+    servo360_ctrl_t sc;
+    servo360_init(&sc);
+
+    /* Boot: parado em 1500 us (nunca gira sem comando) */
+    assert(sc.phase == SERVO360_CLOSED);
+    assert(sc.pulse_us == SERVO_STOP_US);
+    assert(sc.opening_pct == 0U);
+    assert(servo360_step(&sc, SAFETY_OK, 30.0f, false, 100U) == SERVO_STOP_US);
+
+    /* Cooler >= 70%: gira para abrir por SERVO_OPEN_TRAVEL_MS e depois PARA em 1500 us */
+    uint16_t p = servo360_step(&sc, SAFETY_OK, 80.0f, false, 100U);
+    assert(p == SERVO_OPEN_US);
+    assert(sc.phase == SERVO360_OPENING);
+    for (int i = 0; i < (int)(SERVO_OPEN_TRAVEL_MS / 100U); i++) {
+        p = servo360_step(&sc, SAFETY_OK, 80.0f, true, 100U);
+    }
+    assert(sc.phase == SERVO360_OPEN);
+    assert(p == SERVO_STOP_US);
+    assert(sc.opening_pct == 100U);
+
+    /* Histerese (entre 55% e 70%): mantém aberto e parado */
+    assert(servo360_step(&sc, SAFETY_OK, 60.0f, true, 100U) == SERVO_STOP_US);
+    assert(sc.phase == SERVO360_OPEN);
+
+    /* Cooler <= 55%: gira para fechar e PARA imediatamente ao fim de curso fechar (door=false) */
+    p = servo360_step(&sc, SAFETY_OK, 40.0f, true, 100U);
+    assert(p == SERVO_CLOSE_US);
+    assert(sc.phase == SERVO360_CLOSING);
+    p = servo360_step(&sc, SAFETY_OK, 40.0f, false, 100U);
+    assert(p == SERVO_STOP_US);
+    assert(sc.phase == SERVO360_CLOSED);
+    assert(sc.opening_pct == 0U);
+
+    /* Falha térmica abre 100%, e ao fechar sem fim de curso o timeout impede giro infinito */
+    servo360_step(&sc, SAFETY_OVERTEMP, 0.0f, false, 100U);
+    assert(sc.phase == SERVO360_OPENING);
+    for (int i = 0; i < (int)(SERVO_OPEN_TRAVEL_MS / 100U) + 1; i++) {
+        servo360_step(&sc, SAFETY_OVERTEMP, 0.0f, true, 100U);
+    }
+    assert(sc.phase == SERVO360_OPEN);
+    assert(sc.pulse_us == SERVO_STOP_US);
+
+    servo360_step(&sc, SAFETY_OK, 0.0f, true, 100U);
+    assert(sc.phase == SERVO360_CLOSING);
+    for (int i = 0; i < (int)(SERVO_CLOSE_TIMEOUT_MS / 100U) + 1; i++) {
+        p = servo360_step(&sc, SAFETY_OK, 0.0f, true, 100U);
+    }
+    assert(sc.phase == SERVO360_CLOSED);
+    assert(p == SERVO_STOP_US);
+}
+
 int main(void) {
     test_pid_cooling_direction_and_terms();
     test_pid_anti_windup();
@@ -326,6 +378,7 @@ int main(void) {
     test_plant_lamp_always_on();
     test_fan_rpm_and_stall();
     test_safety_servo_command();
-    printf("ALL TESTS PASSED (11/11)\n");
+    test_servo360_control();
+    printf("ALL TESTS PASSED (12/12)\n");
     return 0;
 }
