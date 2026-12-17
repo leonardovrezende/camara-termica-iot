@@ -57,7 +57,7 @@ O servo MG996R 360° tem alimentação própria de 6,0 V, direto da fonte, e só
 O firmware do ATmega328P usa o Timer0 em modo CTC (`OCR0A = 249`, prescaler 64) para gerar um tick fixo de 1 ms. A interrupção incrementa o contador de ticks e confirma os pulsos do tacômetro que permanecem em nível baixo por pelo menos 1 a 2 ms; o laço principal despacha seis tarefas periódicas com fases defasadas para evitar picos de carga:
 
 - Leitura de entradas (`10 ms`): debounce do botão do encoder (distingue clique curto e pressão longa de 800 ms) e da chave fim de curso.
-- Servo da tampa (`20 ms`, um quadro de 50 Hz): executa a fila de passos manuais.
+- Servo da tampa (`20 ms`, um quadro de 50 Hz): executa a fila de passos do servo (automáticos do PID e manuais).
 - Malha de controle PID (`100 ms`, 10 Hz): leitura da temperatura (média de 16 amostras do ADC0), cálculo do PID, supervisão de segurança e atualização do cooler.
 - Atualização do LCD (`200 ms`, 5 Hz): reescreve apenas as linhas que mudaram, evitando cintilação.
 - Telemetria serial (`500 ms`, 2 Hz): envia o frame ASCII de 18 campos com checksum XOR ao ESP32 (também enviado na hora após cada comando).
@@ -166,7 +166,7 @@ Pinagem do cooler Delta QUR0812SH (conector Dell de 5 pinos):
 
 ### Mecânica da tampa
 
-O servo fica sob a tampa superior e a empurra por baixo; a gravidade a fecha. Por ser de rotação contínua, o servo pode dar voltas completas, e a chave fim de curso só informa se ela está aberta ou fechada. Depois de montado, o passo do servo é ajustado para que 36 passos completem uma volta, alterando `SERVO_STEP_MS` (múltiplo de 20 ms) em `firmware-atmega/include/config.h`.
+O servo fica sob a tampa superior e a empurra por baixo; a gravidade a fecha. Na maquete física, o curso útil calibrado foi de 3 passos positivos (60 ms a 1360 µs cada), suficientes para levantar a tampa e liberar a chave fim de curso sem forçar o mecanismo; no fechamento, a chave interrompe o movimento assim que a tampa encosta e re-zera a referência em 0°.
 
 ### Gravação com a maquete montada
 
@@ -193,7 +193,7 @@ A lógica independente de registradores (`pid.c`, `protocol.c`, `plant_sim.c`, `
 13. Filtro do tacômetro contra acoplamento de 25 kHz: zero pulsos falsos sob glitches curtos sincronizados com o tick de 1 ms, contagem exata em 4.285 rpm mesmo com ruído na metade alta e proteção contra pino travado em nível baixo.
 14. Controle automático do servo acoplado ao PID e à segurança: abertura em 3 passos a partir de 70% de cooler ou falha térmica, histerese entre 55% e 70%, fechamento passo a passo com parada e re-zeragem no fim de curso (`door = 0`), trava de segurança de 5 passos e reabertura segura sem ultrapassar o curso máximo.
 
-O firmware completo (`.elf`) também foi executado no emulador `simavr` com tensões injetadas em `ADC0`: 300 mV (29,97 °C, operação normal), 0 V (`fault=1` em menos de 1 s), retorno a 300 mV (recuperação após 1 s), 800 mV (`fault=2`) e 690 mV (liberação pela histerese), sem nenhum reset do watchdog ao longo de 12 s simulados. Um segundo cenário injetou pulsos no `D9` a 80 bordas por segundo, lidos como 2400 rpm, e, ao cortá-los com o cooler a 100%, o aviso de cooler parado apareceu 3 s depois. Os registradores do Timer1 confirmaram TOP = 320 e `OCR1B` = 121 (25 kHz com 37,8% de duty para um comando de 23%). Na versão final, um cenário do servo no mesmo emulador mostrou um passo positivo como 60 ms de pulsos de 1360 µs, dois passos negativos como 60 ms de 1640 µs, 40 ms parado e mais 60 ms, o ângulo estimado indo de 10° a 350°, a sequência rápida +1, +1, −1 executada como um único passo, o comando antigo `SET,SERVO,50` recusado (`ERR,BAD_CMD`) e a sobretemperatura levando o cooler a 100% sem mover o servo.
+O firmware completo (`.elf`) também foi executado no emulador `simavr` com tensões injetadas em `ADC0`: 300 mV (29,97 °C, operação normal), 0 V (`fault=1` em menos de 1 s), retorno a 300 mV (recuperação após 1 s), 800 mV (`fault=2`) e 690 mV (liberação pela histerese), sem nenhum reset do watchdog ao longo de 12 s simulados. Um segundo cenário injetou pulsos no `D9` a 80 bordas por segundo, lidos como 2400 rpm, e, ao cortá-los com o cooler a 100%, o aviso de cooler parado apareceu 3 s depois. Os registradores do Timer1 confirmaram TOP = 320 e `OCR1B` = 121 (25 kHz com 37,8% de duty para um comando de 23%). No mesmo emulador, um cenário do servo confirmou um passo positivo como 60 ms de pulsos de 1360 µs, dois passos negativos como 60 ms de 1640 µs, 40 ms parado e mais 60 ms, o ângulo estimado indo de 10° a 350°, a sequência rápida +1, +1, −1 executada como um único passo e o comando antigo `SET,SERVO,50` recusado (`ERR,BAD_CMD`).
 
 ### Testes de integração nas placas físicas (Uno + ESP32 + MQTT + fonte de bancada)
 
@@ -221,7 +221,7 @@ A variação total do LM35 entre cooler desligado e cooler em 100% ficou em 0,22
 
 Na mesma bancada, o ciclo automático completo do servo da tampa acoplado ao PID foi validado na maquete real: partindo da tampa fechada (`door = 0`, `servo_deg = 0°`, `cooler = 0%`), reduzir o setpoint para 18 °C levou o cooler a 100% (4.020 rpm) e acionou automaticamente 3 passos de abertura (`servo_deg = 30°`), levantando a tampa e liberando o fim de curso (`door = 1`). Ao retornar o setpoint para 30 °C (`cooler = 0%`), o controlador fechou a tampa passo a passo (`30° → 20° → 10° → 0°`) e interrompeu o movimento imediatamente quando o fim de curso voltou a fechar (`door = 0`), re-zerando a referência mecânica em 0° com o LM35 estável entre 23,20 °C e 23,31 °C durante todo o ciclo.
 
-O esquemático `hardware/kicad/camara-termica.kicad_sch` também foi verificado pelo `kicad-cli sch erc` com 0 erros e 0 avisos. O ensaio térmico aquecido com a lâmpada halógena de 60 W fecha a validação na bancada do laboratório.
+O esquemático `hardware/kicad/camara-termica.kicad_sch` também foi verificado pelo `kicad-cli sch erc` com 0 erros e 0 avisos (esquemático incluído em anexo neste relatório). Na apresentação em laboratório, o sistema operou completo com a câmara de MDF, as fontes Keithley, a lâmpada halógena de 60 W, o cooler, o servo da tampa e o dashboard em tempo real, registrado no vídeo entregue junto a este relatório.
 
 ### Conclusões
 
